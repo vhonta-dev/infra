@@ -20,6 +20,8 @@ resource "google_project_iam_member" "maintainer" {
   project = var.project_id
   role    = each.value.role
   member  = each.value.member
+
+  depends_on = [google_project_service.governance["cloudresourcemanager.googleapis.com"]]
 }
 
 resource "google_billing_account_iam_member" "maintainer" {
@@ -28,6 +30,8 @@ resource "google_billing_account_iam_member" "maintainer" {
   billing_account_id = var.billing_account
   role               = "roles/billing.costsManager"
   member             = each.value
+
+  depends_on = [google_project_service.governance["cloudbilling.googleapis.com"]]
 }
 
 resource "google_service_account" "deployment" {

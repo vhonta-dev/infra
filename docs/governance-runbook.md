@@ -13,14 +13,17 @@ gcloud projects describe "$GCP_PROJECT_ID"
 gcloud billing projects describe "$GCP_PROJECT_ID"
 gcloud billing accounts describe "$BILLING_ACCOUNT"
 gcloud billing projects list --billing-account="$BILLING_ACCOUNT"
+# First-run prerequisites for provider quota-project API calls and budget import.
+gcloud services enable cloudresourcemanager.googleapis.com cloudbilling.googleapis.com \
+  billingbudgets.googleapis.com --project="$GCP_PROJECT_ID"
+gcloud --billing-project="$GCP_PROJECT_ID" projects get-iam-policy "$GCP_PROJECT_ID"
+gcloud --billing-project="$GCP_PROJECT_ID" billing accounts get-iam-policy "$BILLING_ACCOUNT"
 gcloud billing budgets list --billing-account="$BILLING_ACCOUNT"
-gcloud billing accounts get-iam-policy "$BILLING_ACCOUNT"
-gcloud projects get-iam-policy "$GCP_PROJECT_ID"
 gcloud storage buckets describe "gs://$TF_STATE_BUCKET"
 gcloud storage buckets get-iam-policy "gs://$TF_STATE_BUCKET"
 ```
 
-The project must be active, linked to the intended open CZK billing account and the existing state bucket must be in Warsaw, with uniform access, public access prevention, versioning and soft delete. Confirm existing bucket access and recovery settings. If the Billing Budget API is disabled, obtain approval to enable it for inventory and import. Record the numeric GitHub repository and owner IDs using `gh api repos/vhonta-dev/infra` and verify the maintainer account. Keep actual inventory and variable values in ignored local files.
+The project must be active, linked to the intended open CZK billing account and the existing state bucket must be in Warsaw, with uniform access, public access prevention, versioning and soft delete. Confirm existing bucket access and recovery settings. Enable the Resource Manager, Cloud Billing and Billing Budget APIs before the first authenticated Terraform plan. The provider uses the infrastructure project for quota attribution, and those APIs must be available before it can read project and billing IAM or import budgets. Wait until the two quota-project IAM checks above succeed before planning. Terraform subsequently manages the enabled services through the governance resources. Record the numeric GitHub repository and owner IDs using `gh api repos/vhonta-dev/infra` and verify the maintainer account. Keep actual inventory and variable values in ignored local files.
 
 Create `terraform/bootstrap/governance.auto.tfvars` with the verified inputs:
 
@@ -93,6 +96,8 @@ When a threshold or anomaly alert fires, inspect daily and per-project/service s
 ## Recover state and handle failed applies
 
 Pause deployment workflows and local operations before any repair. Acquire the backend lock through normal Terraform operations; never forcibly unlock until you have confirmed the recorded holder is gone. Inspect the failed run's `plan-diagnostics.log` or `apply-diagnostics.log` at the private run path above, then inspect current state and actual resources locally. If upload or authentication failed, diagnose in the maintainer's trusted terminal or Cloud Audit Logs. Preserve the existing state and avoid running an old plan again. Generate a fresh plan, reconcile any partial changes and obtain approval before applying. If a lock is abandoned, use `terraform force-unlock LOCK_ID` only after confirming the original operation is no longer running.
+
+If the initial apply reports `SERVICE_DISABLED` while enabling governance APIs, wait for the service-enablement operations and verify the actual services using `gcloud services list --enabled --project="$GCP_PROJECT_ID"`. Repeat the quota-project IAM checks from the initial inventory. A failed provider read can mark an API service resource as tainted even when its enable operation succeeded. If a fresh plan proposes replacing a tainted `google_project_service.governance` instance solely for this reason, verify that exact API is enabled and its state address matches, then clear the taint with `terraform -chdir=terraform/bootstrap untaint 'google_project_service.governance["SERVICE.googleapis.com"]'`. Generate and review a new saved plan against the partial state before continuing. Preserve the existing imported state bucket and budgets throughout recovery.
 
 Exercise recovery in an isolated path using a scratch root with a `terraform_data` resource and the GCS backend. Use a unique prefix such as `recovery/$(date -u +%Y%m%dT%H%M%SZ)`; never use `platform/` or `bootstrap/` for the drill. Initialize, apply a synthetic input, change it and apply again. Confirm the backend creates and releases the lock and creates state versions. List object generations with `gcloud storage ls --all-versions gs://BUCKET/RECOVERY_PREFIX/default.tfstate`. Download the previous generation using its `#GENERATION` suffix to a restricted local file. While no operation is active, restore it using `gcloud storage cp` with the exact current-generation precondition. Run `terraform state pull` and inspect the synthetic value to verify restoration, then reconcile the scratch configuration. Remove or retire only the isolated scratch objects after the exercise. Production recovery follows the same procedure with the verified affected prefix and a reviewed reconciliation plan; take a private backup of the current state before restoration.
 
