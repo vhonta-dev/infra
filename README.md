@@ -7,9 +7,11 @@ The platform targets `europe-central2` (Warsaw), using Terraform for Google Clou
 ## Repository structure
 
 - `terraform/` contains the root module for the shared platform, with the Google provider and a GCS state backend.
+- `terraform/bootstrap/` manages privileged platform governance, including the state bucket, budgets, API enablement and identities.
+- `.github/workflows/` provides credential-free PR checks and the protected platform plan/apply workflow.
 - `openspec/config.yaml` connects this repository to the [shared OpenSpec store](https://github.com/vhonta-dev/specs).
 
-The initial Terraform module contains configuration only. Infrastructure resources and Kubernetes manifests will be added through reviewed shared-spec changes.
+The platform root initially contains configuration only. Infrastructure resources and Kubernetes manifests will be added through reviewed shared-spec changes.
 
 ## Prerequisites
 
@@ -28,6 +30,9 @@ To initialize and validate the configuration locally, without connecting to Goog
 terraform -chdir=terraform init -backend=false
 terraform -chdir=terraform fmt -check
 terraform -chdir=terraform validate
+terraform -chdir=terraform/bootstrap init -backend=false
+terraform -chdir=terraform/bootstrap fmt -check
+terraform -chdir=terraform/bootstrap validate
 ```
 
 To connect the module to the pre-created state bucket, authenticate with your Google account, then supply the project ID and bucket name:
@@ -40,7 +45,7 @@ export TF_STATE_BUCKET="YOUR_PRIVATE_STATE_BUCKET"
 terraform -chdir=terraform init -backend-config="bucket=$TF_STATE_BUCKET"
 ```
 
-The backend places state under the `platform` prefix. Restrict its bucket IAM to authorized infrastructure maintainers and deployment identities. Review the provider lock file when updating dependencies. Only run infrastructure changes after reviewing a Terraform plan against an approved shared change.
+The platform backend places state under the `platform` prefix. The maintainer-run bootstrap root uses the same protected bucket with the separate `bootstrap` prefix. Follow the [governance runbook](docs/governance-runbook.md) to verify inputs, adopt the existing bucket and budgets, and initialize bootstrap with individual maintainer credentials. Review the provider lock files when updating dependencies. Only run infrastructure changes after reviewing a Terraform plan against an approved shared change.
 
 The code is public. Store keys and runtime secrets in Google Secret Manager or the appropriate credential store, and keep Terraform state, saved plans, sensitive variables and generated credentials out of Git.
 
@@ -48,14 +53,9 @@ The code is public. Store keys and runtime secrets in Google Secret Manager or t
 
 Terraform will provision Google Cloud resources from GitHub Actions. Argo CD will reconcile Kubernetes manifests after the cluster is available.
 
-The Terraform provider's project ID selects the project to manage. The GCS backend uses the existing bucket name to locate state. Both values are ordinary configuration and can be supplied through GitHub Actions repository or environment variables.
+The initial pull request workflow validates both roots without cloud or state credentials. The manually dispatched platform deployment uses GitHub OIDC and Google Workload Identity Federation, with distinct plan and apply identities bound to the `main` branch and deployment workflow. The apply job requires environment approval after the saved plan and cost estimate have been reviewed in the private diagnostics bucket.
 
-| GitHub Actions variable | Terraform input |
-| --- | --- |
-| `GCP_PROJECT_ID` | `TF_VAR_project_id` |
-| `TF_STATE_BUCKET` | `terraform init -backend-config="bucket=$TF_STATE_BUCKET"` |
-
-The same root module and state prefix are used for local runs and CI. The initial workflow will run format and validation checks for pull requests. After the platform's dedicated deployment identity is configured, authenticated plans and applies will use [Workload Identity Federation](https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines) with access restricted to trusted workflows and protected deployment branches. Keep cloud credentials out of untrusted pull request jobs.
+Supply the project ID, state bucket, diagnostics bucket, provider and service account as GitHub environment secrets. See the [governance runbook](docs/governance-runbook.md) for the exact configuration, approval, diagnostics and recovery procedure, and the [cost review](docs/governance-cost-estimate.md) for budget and resource-change requirements.
 
 ## Shared specifications
 

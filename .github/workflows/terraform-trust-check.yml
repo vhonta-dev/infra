@@ -1,0 +1,23 @@
+name: Federation denial check
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  deny-other-workflow:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: terraform-plan
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the provider rejects this workflow
+        env:
+          GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+        run: bash scripts/check-federation-denial.sh
