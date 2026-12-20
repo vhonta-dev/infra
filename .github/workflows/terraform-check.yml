@@ -29,3 +29,9 @@ jobs:
       - name: Test deployment output boundary
         if: matrix.root == 'terraform'
         run: bash scripts/tests/terraform-deploy-test.sh
+      - name: Validate cluster scripts and render platform policies
+        if: matrix.root == 'terraform'
+        run: |
+          for script in scripts/k3s/*.sh; do bash -n "$script"; done
+          python3 -m py_compile scripts/k3s/health.py
+          kubectl kustomize gitops/platform >/dev/null

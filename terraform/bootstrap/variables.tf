@@ -67,3 +67,9 @@ variable "github_owner_id" {
     error_message = "Provide the numeric organization ID."
   }
 }
+
+variable "logging_default_bucket_location" {
+  description = "Verified location of the existing Cloud Logging _Default bucket."
+  type        = string
+  default     = "global"
+}
