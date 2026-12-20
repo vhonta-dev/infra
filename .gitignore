@@ -1,0 +1,17 @@
+# Terraform local data, plans, and variable values
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+*.tfbackend
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+crash.log
+crash.*.log
+
+# Generated Google Cloud credentials
+gha-creds-*.json
