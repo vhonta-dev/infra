@@ -44,6 +44,19 @@ The backend places state under the `platform` prefix. Restrict its bucket IAM to
 
 The code is public. Store keys and runtime secrets in Google Secret Manager or the appropriate credential store, and keep Terraform state, saved plans, sensitive variables and generated credentials out of Git.
 
+## GitHub Actions and Argo CD
+
+Terraform will provision Google Cloud resources from GitHub Actions. Argo CD will reconcile Kubernetes manifests after the cluster is available.
+
+The Terraform provider's project ID selects the project to manage. The GCS backend uses the existing bucket name to locate state. Both values are ordinary configuration and can be supplied through GitHub Actions repository or environment variables.
+
+| GitHub Actions variable | Terraform input |
+| --- | --- |
+| `GCP_PROJECT_ID` | `TF_VAR_project_id` |
+| `TF_STATE_BUCKET` | `terraform init -backend-config="bucket=$TF_STATE_BUCKET"` |
+
+The same root module and state prefix are used for local runs and CI. The initial workflow will run format and validation checks for pull requests. After the platform's dedicated deployment identity is configured, authenticated plans and applies will use [Workload Identity Federation](https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines) with access restricted to trusted workflows and protected deployment branches. Keep cloud credentials out of untrusted pull request jobs.
+
 ## Shared specifications
 
 Clone [vhonta-dev/specs](https://github.com/vhonta-dev/specs) next to this repository. Register the checkout once per machine:
