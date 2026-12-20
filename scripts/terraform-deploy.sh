@@ -31,6 +31,24 @@ run_attempt=${GITHUB_RUN_ATTEMPT:-}
 run_ref=unknown
 remote=''
 
+upload_private() {
+  local source=$1
+  local filename=$2
+  local object_name token
+  object_name=$(jq -rn --arg name "runs/$run_ref/$filename" '$name|@uri') || return
+  token=$(gcloud auth print-access-token --quiet) || return
+  printf 'Authorization: Bearer %s\n' "$token" >"$work/upload-authorization" || return
+
+  # Upload the exact object using only storage.objects.create. The CLI's
+  # destination-path discovery also requires storage.objects.list, which the
+  # plan identity deliberately lacks. The precondition prevents overwrites.
+  curl --silent --show-error --fail-with-body \
+    --header "@$work/upload-authorization" \
+    --header 'Content-Type: application/octet-stream' \
+    --data-binary "@$source" \
+    "https://storage.googleapis.com/upload/storage/v1/b/$TF_DIAGNOSTICS_BUCKET/o?uploadType=media&name=$object_name&ifGenerationMatch=0"
+}
+
 finish() {
   local result=$?
   trap - EXIT
@@ -41,7 +59,7 @@ finish() {
   fi
   # Upload only diagnostics and review material, never credential files.
   if [[ "$can_upload" == true ]]; then
-    if ! gcloud storage cp "$log" "$remote/$stage-diagnostics.log" --quiet >>"$work/upload.log" 2>&1; then
+    if ! upload_private "$log" "$stage-diagnostics.log" >>"$work/upload.log" 2>&1; then
       status=failed
       counts=''
     fi
@@ -124,7 +142,7 @@ if [[ "$stage" == plan ]]; then
   date -u +%s >"$work/planned-at"
   cp docs/governance-cost-estimate.md "$work/cost-estimate.md"
   for file in platform.tfplan review.txt revision.txt revision.sha planned-at cost-estimate.md; do
-    gcloud storage cp "$work/$file" "$remote/$file" --quiet
+    upload_private "$work/$file" "$file"
   done
 else
   for file in platform.tfplan revision.sha planned-at; do

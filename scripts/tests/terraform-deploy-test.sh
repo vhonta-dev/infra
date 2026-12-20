@@ -63,27 +63,49 @@ fi
 printf 'synthetic-storage-operation\n' >&2
 source=$3
 destination=$4
-if [[ "$MODE" == upload-failure && "$destination" == gs://* ]]; then
-  printf 'synthetic-private-upload-error\n' >&2
-  exit 13
-fi
 if [[ "$source" == gs://* ]]; then
   cp "$PRIVATE_STORE/${source##*/}" "$destination"
 else
-  cp "$source" "$PRIVATE_STORE/${destination##*/}"
+  # gcloud storage cp to a named destination requires object-list permission,
+  # which the create-only plan identity intentionally lacks.
+  printf '403 synthetic-private-address: storage.objects.list denied\n' >&2
+  exit 13
 fi
 MOCK
 cat >"$fixture/bin/curl" <<'MOCK'
 #!/usr/bin/env bash
 set -eu
 destination=''
+body=''
+header_file=''
+url=''
 while [[ "$#" -gt 0 ]]; do
-  if [[ "$1" == -o ]]; then
-    destination=$2
-    shift
-  fi
+  case "$1" in
+    -o) destination=$2; shift ;;
+    --data-binary) body=${2#@}; shift ;;
+    --header|-H)
+      if [[ "$2" == @* ]]; then header_file=${2#@}; fi
+      shift
+      ;;
+    https://*) url=$1 ;;
+  esac
   shift
 done
+if [[ "$url" == https://storage.googleapis.com/upload/storage/v1/b/* ]]; then
+  # Simulate the precise object-insert API with create-only permissions and
+  # a generation precondition that forbids replacing existing review material.
+  [[ "$url" == "https://storage.googleapis.com/upload/storage/v1/b/$TF_DIAGNOSTICS_BUCKET/o?uploadType=media&name=runs%2F123456%2F1%2F"*'&ifGenerationMatch=0' ]]
+  [[ "$(cat "$header_file")" == 'Authorization: Bearer synthetic-access-token' ]]
+  object=${url%&ifGenerationMatch=0}
+  object=${object##*%2F}
+  if [[ "$MODE" == upload-failure || -e "$PRIVATE_STORE/$object" ]]; then
+    printf 'synthetic-private-upload-error\n' >&2
+    exit 22
+  fi
+  cp "$body" "$PRIVATE_STORE/$object"
+  printf '{"name":"synthetic-private-upload"}\n'
+  exit 0
+fi
 if [[ -z "$destination" ]]; then
   printf '{"value":"synthetic-private-oidc-token"}\n'
 elif [[ "$MODE" == denied ]]; then
@@ -111,7 +133,13 @@ cd "$root"
 check_run() {
   local mode=$1 stage=$2 expected=$3
   local actual=0
-  export MODE="$mode" GITHUB_STEP_SUMMARY="$fixture/$mode-summary"
+  export MODE="$mode" GITHUB_STEP_SUMMARY="$fixture/$mode-summary" PRIVATE_STORE="$fixture/private/$mode"
+  mkdir -p "$PRIVATE_STORE"
+  if [[ "$stage" == apply ]]; then
+    for file in platform.tfplan revision.sha planned-at; do
+      cp "$fixture/private/success/$file" "$PRIVATE_STORE/$file"
+    done
+  fi
   bash scripts/terraform-deploy.sh "$stage" >"$fixture/$mode-public" 2>&1 || actual=$?
   if [[ "$expected" == success ]]; then
     [[ "$actual" == 0 ]]
