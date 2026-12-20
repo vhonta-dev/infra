@@ -34,6 +34,7 @@ cat >"$work/config.yaml" <<'YAML'
 cluster-cidr: 10.42.0.0/16
 service-cidr: 10.43.0.0/16
 cluster-dns: 10.43.0.10
+resolv-conf: /etc/rancher/k3s/resolv.conf
 secrets-encryption: true
 write-kubeconfig-mode: "0600"
 disable:
@@ -50,6 +51,14 @@ replace_if_changed() {
   fi
 }
 replace_if_changed "$work/config.yaml" /etc/rancher/k3s/config.yaml 0600
+
+# The VM resolver may forward to the metadata IP. Give CoreDNS explicit
+# upstreams so the pod metadata restriction does not break public DNS.
+cat >"$work/resolv.conf" <<'CONF'
+nameserver 8.8.8.8
+nameserver 8.8.4.4
+CONF
+replace_if_changed "$work/resolv.conf" /etc/rancher/k3s/resolv.conf 0644
 
 # Deny link-local VM metadata for all pod traffic before destination NAT.
 # This dedicated table never flushes the K3s/host firewall rules.

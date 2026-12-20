@@ -118,6 +118,7 @@ YAML
     pod_b_ip=$(k -n "${namespaces[1]}" get pods -l app=smoke-http -o jsonpath='{.items[0].status.podIP}')
     [[ -n "$pod_b_ip" ]]
     k -n "${namespaces[0]}" exec deployment/smoke-http -- wget -T 5 -qO- http://smoke-http:8080/ | grep -Fx healthy >/dev/null
+    k -n "${namespaces[0]}" exec deployment/smoke-http -- nslookup example.com >/dev/null
     if k -n "${namespaces[0]}" exec deployment/smoke-http -- wget -T 3 -qO- "http://$pod_b_ip:8080/" >/dev/null 2>&1; then
       echo 'Cross-namespace pod access unexpectedly allowed' >&2; exit 1
     fi
