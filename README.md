@@ -11,7 +11,7 @@ The platform targets `europe-central2` (Warsaw), using Terraform for Google Clou
 - `.github/workflows/` provides credential-free PR checks and the protected platform plan/apply workflow.
 - `openspec/config.yaml` connects this repository to the [shared OpenSpec store](https://github.com/vhonta-dev/specs).
 
-The platform root initially contains configuration only. Infrastructure resources and Kubernetes manifests will be added through reviewed shared-spec changes.
+The shared cluster configuration lives in `terraform/`, `scripts/k3s/`, and `gitops/platform/`. Follow the [shared cluster runbook](docs/shared-cluster-runbook.md) for the pilot deployment, tenancy verification, monitoring, and recovery procedure.
 
 ## Prerequisites
 
