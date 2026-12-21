@@ -65,7 +65,7 @@ data:
   googleapis.server: |
     googleapis.com:53 {
       hosts {
-        199.36.153.8 sts.googleapis.com storage.googleapis.com secretmanager.googleapis.com iamcredentials.googleapis.com
+        199.36.153.8 sts.googleapis.com storage.googleapis.com secretmanager.googleapis.com iamcredentials.googleapis.com identitytoolkit.googleapis.com www.googleapis.com
         fallthrough
       }
       forward . 8.8.8.8 8.8.4.4
