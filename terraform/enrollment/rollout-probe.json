@@ -1,8 +1,0 @@
-{
-  "rolloutprobe": {
-    "database": "rolloutprobe",
-    "connections": {"runtime": 1, "migration": 1, "backup": 1},
-    "asset_budget_gib": 1,
-    "export_budget_gib": 1
-  }
-}
