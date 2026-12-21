@@ -11,11 +11,9 @@ resource "google_artifact_registry_repository" "application" {
   format                 = "DOCKER"
   cleanup_policy_dry_run = !each.value.cleanup_enabled
 
-  # Digest pins form the release identity. Move the protected tags through
-  # reviewed deployment/rollback revisions before removing old protection.
-  docker_config {
-    immutable_tags = false
-  }
+  # Digest pins form the release identity. Tags use the API's default mutable
+  # configuration so protection can be added to previously published digests.
+  # Keep protected tags attached to their reviewed digest.
 
   cleanup_policies {
     id     = "delete-after-30-days"
