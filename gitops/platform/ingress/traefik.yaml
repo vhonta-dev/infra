@@ -8,6 +8,17 @@ spec:
   valuesContent: |-
     deployment:
       replicas: 1
+      additionalVolumes:
+        - name: acme-identity
+          configMap:
+            name: traefik-acme-identity
+        - name: acme-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: https://gitops-test.vhonta.dev/acme
+                  expirationSeconds: 3600
+                  path: token
     updateStrategy:
       type: Recreate
       rollingUpdate: null
@@ -54,6 +65,25 @@ spec:
       enabled: true
       existingClaim: traefik-acme
       path: /data
+    additionalVolumeMounts:
+      - name: acme-identity
+        mountPath: /etc/acme-identity
+        readOnly: true
+      - name: acme-token
+        mountPath: /var/run/acme
+        readOnly: true
+    env:
+      - name: GOOGLE_APPLICATION_CREDENTIALS
+        value: /etc/acme-identity/credentials.json
+      - name: GCE_PROJECT
+        valueFrom:
+          configMapKeyRef:
+            name: traefik-acme-identity
+            key: GCE_PROJECT
+      - name: GCE_ZONE_ID
+        value: gitops-validation
+      - name: GCE_PROPAGATION_TIMEOUT
+        value: "300"
     certificatesResolvers:
       # The staging challenge has passed. Keep the staging ACME file on the PV,
       # but stop loading that resolver so it cannot serve the staging certificate.
@@ -61,8 +91,8 @@ spec:
         acme:
           caServer: https://acme-v02.api.letsencrypt.org/directory
           storage: /data/acme.json
-          httpChallenge:
-            entryPoint: web
+          dnsChallenge:
+            provider: gcloud
 ---
 apiVersion: traefik.io/v1alpha1
 kind: TLSOption
