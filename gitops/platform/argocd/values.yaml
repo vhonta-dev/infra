@@ -26,9 +26,11 @@ configs:
     policy.csv: |
       p, role:uchiva-operator, applications, get, uchiva/*, allow
       p, role:uchiva-operator, logs, get, uchiva/*, allow
+      p, role:uchiva-operator, projects, get, uchiva, allow
       g, uchiva-operator, role:uchiva-operator
       p, role:gitops-smoke-operator, applications, get, gitops-smoke/*, allow
       p, role:gitops-smoke-operator, logs, get, gitops-smoke/*, allow
+      p, role:gitops-smoke-operator, projects, get, gitops-smoke, allow
       g, gitops-smoke-operator, role:gitops-smoke-operator
 controller:
   replicas: 1
