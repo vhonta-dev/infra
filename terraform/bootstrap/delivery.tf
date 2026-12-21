@@ -72,6 +72,16 @@ resource "google_project_iam_member" "registry_maintainer" {
   depends_on = [google_project_service.governance]
 }
 
+# Artifact Registry cleanup dry runs appear in data-write audit logs. Keep
+# the service-specific log category enabled while reviewing retention results.
+resource "google_project_iam_audit_config" "registry_cleanup" {
+  project = var.project_id
+  service = "artifactregistry.googleapis.com"
+  audit_log_config {
+    log_type = "DATA_WRITE"
+  }
+}
+
 resource "google_iam_workload_identity_pool" "publishers" {
   project                   = var.project_id
   workload_identity_pool_id = "github-app-publish"
