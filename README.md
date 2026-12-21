@@ -72,3 +72,5 @@ OpenSpec commands in this repository resolve to `vhonta-dev-specs`. Review share
 The [shared data services runbook](docs/shared-data-services-runbook.md) describes the private PostgreSQL pilot, application storage and role enrollment, workload federation, secret delivery and recovery exercises.
 
 The [GitOps delivery runbook](docs/gitops-delivery-runbook.md) covers regional registries, private Argo CD bootstrap, digest review, the delegated HTTPS validation route and recovery exercises.
+
+The [application identity runbook](docs/application-identity-runbook.md) covers Uchiva's dedicated Firebase project, approved client and provider configuration, scoped workload access and migration verification.
