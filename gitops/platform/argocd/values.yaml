@@ -14,7 +14,8 @@ configs:
     accounts.uchiva-operator: login
     accounts.uchiva-operator.enabled: false
     accounts.gitops-smoke-operator: login
-    accounts.gitops-smoke-operator.enabled: false
+    # Temporarily enabled for the reviewed scoped operator acceptance exercise.
+    accounts.gitops-smoke-operator.enabled: true
   params:
     server.insecure: false
     controller.status.processors: 5
@@ -58,7 +59,7 @@ redis-ha:
 dex:
   enabled: false
 applicationSet:
-  enabled: false
+  replicas: 0
 notifications:
   enabled: false
 commitServer:
