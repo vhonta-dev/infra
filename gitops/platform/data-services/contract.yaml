@@ -1,0 +1,30 @@
+# Actual values are patched privately through the data-services Application.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  namespace: uchiva
+  name: data-contract
+data:
+  PGHOST: unconfigured.invalid
+  PGDATABASE: uchiva
+  PGSSLMODE: verify-ca
+  PGSSLROOTCERT: /etc/postgresql-ca/ca.pem
+  ASSET_BUCKET: unconfigured
+  WORKLOAD_AUDIENCE: unconfigured
+  ca.pem: unconfigured
+  credentials.json: '{}'
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  namespace: uchiva-operations
+  name: data-contract
+data:
+  PGHOST: unconfigured.invalid
+  PGDATABASE: uchiva
+  PGSSLMODE: verify-ca
+  PGSSLROOTCERT: /etc/postgresql-ca/ca.pem
+  EXPORT_BUCKET: unconfigured
+  WORKLOAD_AUDIENCE: unconfigured
+  ca.pem: unconfigured
+  credentials.json: '{}'

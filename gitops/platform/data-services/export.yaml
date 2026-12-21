@@ -1,0 +1,120 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: database-export
+  namespace: uchiva-operations
+  labels:
+    platform.vhonta.dev/database-export: "true"
+spec:
+  schedule: "0 4 * * *"
+  timeZone: Etc/UTC
+  suspend: true
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1800
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          serviceAccountName: backup
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: dump
+              image: postgres:17-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+              command: [pg_dump, --format=custom, --no-owner, --file=/export/database.dump]
+              envFrom:
+                - configMapRef:
+                    name: data-contract
+              env:
+                - name: PGUSER
+                  value: uchiva_backup
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: backup-db
+                      key: password
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 96Mi
+                  ephemeral-storage: 1Gi
+                limits:
+                  cpu: 250m
+                  memory: 192Mi
+                  ephemeral-storage: 2Gi
+              volumeMounts:
+                - name: export
+                  mountPath: /export
+                - name: ca
+                  mountPath: /etc/postgresql-ca
+                  readOnly: true
+          containers:
+            - name: upload
+              image: python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+              command: [python, /opt/export/upload.py]
+              envFrom:
+                - configMapRef:
+                    name: data-contract
+              env:
+                - name: POD_UID
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.uid
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 32Mi
+                  ephemeral-storage: 1Gi
+                limits:
+                  cpu: 100m
+                  memory: 64Mi
+                  ephemeral-storage: 2Gi
+              volumeMounts:
+                - name: export
+                  mountPath: /export
+                - name: script
+                  mountPath: /opt/export
+                  readOnly: true
+                - name: token
+                  mountPath: /var/run/workload
+                  readOnly: true
+          volumes:
+            - name: export
+              emptyDir:
+                sizeLimit: 1Gi
+            - name: script
+              configMap:
+                name: database-export-script
+            - name: ca
+              configMap:
+                name: data-contract
+                items:
+                  - key: ca.pem
+                    path: ca.pem
+            - name: token
+              projected:
+                sources:
+                  - serviceAccountToken:
+                      audience: unconfigured
+                      expirationSeconds: 3600
+                      path: token
