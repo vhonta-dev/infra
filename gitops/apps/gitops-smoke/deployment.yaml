@@ -17,7 +17,7 @@ spec:
         app: gitops-validation
         platform.vhonta.dev/http-ingress: "true"
       annotations:
-        platform.vhonta.dev/source-revision: "77dbf64e95b397bc7c1bb013cb82004f6a446146"
+        platform.vhonta.dev/source-revision: "e33b2d602e183a12fb9412776b2e662058cce367"
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -28,7 +28,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: validation
-          image: registry.invalid/gitops-smoke/validation@sha256:437a28b4f60c77d563e4cb4a62b7d3ce231bf3fa369cecb634e90ee5a964629e
+          image: registry.invalid/gitops-smoke/validation@sha256:b9366f25a61a01bbce8627a26d33d79f5a8c9af1dfacf043cf7194d64c86014d
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
