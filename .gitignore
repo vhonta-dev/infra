@@ -18,3 +18,5 @@ gha-creds-*.json
 
 # Private local governance inventory and diagnostics
 *.local.md
+*.local.json
+server-ca.pem

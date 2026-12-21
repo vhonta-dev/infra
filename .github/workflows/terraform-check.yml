@@ -35,3 +35,6 @@ jobs:
           for script in scripts/k3s/*.sh; do bash -n "$script"; done
           python3 -m py_compile scripts/k3s/health.py
           kubectl kustomize gitops/platform >/dev/null
+          bash -n scripts/data-services/provision.sh
+          python3 -m py_compile scripts/data-services/render-application.py gitops/platform/data-services/upload.py
+          kubectl kustomize gitops/platform/data-services >/dev/null

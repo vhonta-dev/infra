@@ -23,3 +23,18 @@ At 23 CZK/USD the additional conservative allocation is approximately 1,204 CZK/
 The monthly paid-project budget is 2,300 CZK and the shared platform budget is 1,700 CZK. Include free-tier savings in the budget view and exclude promotional credits. Keep margin for tax, currency changes and unexpected variable use. Review the first week's daily costs and the first invoice against the estimate.
 
 Before every change that adds or increases metered resources, update this document with the resource quantities, region, incremental monthly estimate from the [Google Cloud Pricing Calculator](https://cloud.google.com/products/calculator), current baseline and remaining budget margin. Include the approved shared change link and obtain explicit maintainer review. Consider storage, backups, logs, network egress and monitoring as well as fixed compute and database costs. Add capacity thresholds and per-application limits with the corresponding service. Never link an independent application's project or enable new paid AI services without an explicit onboarding decision.
+
+## Shared data services pilot estimate
+
+Shared change [provide-shared-data-services](https://github.com/vhonta-dev/specs/tree/main/openspec/changes/provide-shared-data-services). Planning allowances for Warsaw and 730 hours/month, before the actual regional CZK SKU review and maintainer approval.
+
+| Resource | Monthly allocation | USD estimate |
+| --- | --- | ---: |
+| Cloud SQL Enterprise shared-core | 730 hours × $0.0126 estimated regional rate | 9.20 |
+| Cloud SQL SSD | 10 GiB × $0.21 planning allowance (20 GiB ceiling) | 2.10 |
+| Managed backup and WAL storage | 20 GiB × $0.10 planning allowance | 2.00 |
+| Regional assets and exports | 4 GiB × $0.03 planning allowance plus low-volume requests | 0.30 |
+| Secret Manager and metrics | Four active secret versions, low-volume access, four additional alert families | 0.50 |
+| **Incremental pilot total** | | **14.10** |
+
+At the previous illustrative exchange rate this is about 324 CZK monthly, yielding about 1,553 CZK total platform allocation and 147 CZK margin against the 1,700 CZK target. At the 20 GiB disk ceiling, allow another 48 CZK plus corresponding backup/WAL growth. Verify the rates and actual backup bytes before approval using [Cloud SQL prices](https://cloud.google.com/sql/pricing), [storage prices](https://cloud.google.com/storage/pricing), [Secret Manager prices](https://cloud.google.com/secret-manager/pricing) and [monitoring prices](https://cloud.google.com/products/observability/pricing). A one-day synthetic PITR drill at the same tier adds roughly $0.30 compute, $0.07 disk and metered backup/storage/operations. Include overlapping service allocations and deletion timing in the approved estimate. External Secrets runs on the existing node, with capacity measured before onboarding. Shared-core instances lack a Cloud SQL SLA and have limited memory. Decide on a separately priced upgrade before serving real application data if capacity or reliability is insufficient.

@@ -100,6 +100,8 @@ resource "google_compute_instance" "node" {
     serial-port-enable     = "FALSE"
     startup-script         = file("${path.module}/../scripts/k3s/bootstrap.sh")
     k3s-health-script      = file("${path.module}/../scripts/k3s/health.py")
+    k3s-data-apps          = jsonencode(keys(local.data_apps))
+    k3s-database-instance  = local.database_name
   }
 
   scheduling {

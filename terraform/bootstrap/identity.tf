@@ -1,6 +1,7 @@
 locals {
   deployment_environments = toset(["terraform-plan", "terraform-apply"])
   bootstrap_roles = toset([
+    "roles/iam.roleAdmin",
     "roles/iam.serviceAccountAdmin",
     "roles/iam.workloadIdentityPoolAdmin",
     "roles/resourcemanager.projectIamAdmin",

@@ -73,3 +73,21 @@ variable "logging_default_bucket_location" {
   type        = string
   default     = "global"
 }
+
+variable "k3s_issuer_uri" {
+  description = "Verified issuer from the private K3s OpenID configuration."
+  type        = string
+  validation {
+    condition     = startswith(var.k3s_issuer_uri, "https://")
+    error_message = "Use the exact HTTPS issuer advertised by K3s."
+  }
+}
+
+variable "k3s_jwks_json" {
+  description = "Public signing keys from /openid/v1/jwks; never supply a private key."
+  type        = string
+  validation {
+    condition     = can(jsondecode(var.k3s_jwks_json).keys[0].kid) && !can(jsondecode(var.k3s_jwks_json).keys[0].d)
+    error_message = "Provide a nonempty public JWKS document."
+  }
+}

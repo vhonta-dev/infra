@@ -25,6 +25,44 @@ def kubectl(*args):
     )
 
 
+def age(timestamp):
+    if not timestamp:
+        return 2**31 - 1
+    instant = datetime.datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    return max(0, int((datetime.datetime.now(datetime.timezone.utc) - instant).total_seconds()))
+
+
+def backup_metrics(project, token):
+    metrics = []
+    try:
+        instance = metadata("instance/attributes/k3s-database-instance")
+        url = f"https://sqladmin.googleapis.com/sql/v1beta4/projects/{project}/instances/{instance}/backupRuns?maxResults=100"
+        request = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+        with urllib.request.urlopen(request, timeout=5) as response:
+            runs = json.load(response).get("items", [])
+        latest = max((run.get("endTime", "") for run in runs
+                      if run.get("status") == "SUCCESSFUL" and run.get("type") == "AUTOMATED"), default="")
+        metrics.append(("managed_backup_age_seconds", {}, age(latest)))
+    except (OSError, ValueError, KeyError):
+        # Missing backup metadata is an alert condition; retain cluster metrics.
+        pass
+
+    try:
+        applications = json.loads(metadata("instance/attributes/k3s-data-apps"))
+        jobs = kubectl("get", "cronjobs", "-A", "-l", "platform.vhonta.dev/database-export=true", "-o", "json")
+        if jobs.returncode == 0:
+            last_success = {
+                job["metadata"]["namespace"]: job.get("status", {}).get("lastSuccessfulTime")
+                for job in json.loads(jobs.stdout)["items"]
+                if job["metadata"]["name"] == "database-export"
+            }
+            for app in applications:
+                metrics.append(("export_age_seconds", {"application": app}, age(last_success.get(f"{app}-operations"))))
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+        pass
+    return metrics
+
+
 def main():
     try:
         ready = kubectl("get", "--raw=/readyz").returncode == 0
@@ -52,13 +90,15 @@ def main():
         "type": "gce_instance",
         "labels": {"project_id": project, "instance_id": instance_id, "zone": zone},
     }
+    metrics = [(name, {}, value) for name, value in values.items()]
+    metrics.extend(backup_metrics(project, token))
     series = [
         {
-            "metric": {"type": f"custom.googleapis.com/k3s/{name}"},
+            "metric": {"type": f"custom.googleapis.com/k3s/{name}", "labels": labels},
             "resource": resource,
             "points": [{"interval": {"endTime": timestamp}, "value": {"int64Value": str(value)}}],
         }
-        for name, value in values.items()
+        for name, labels, value in metrics
     ]
     request = urllib.request.Request(
         f"https://monitoring.googleapis.com/v3/projects/{project}/timeSeries",

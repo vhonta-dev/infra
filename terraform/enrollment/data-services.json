@@ -1,0 +1,8 @@
+{
+  "uchiva": {
+    "database": "uchiva",
+    "connections": {"runtime": 5, "migration": 2, "backup": 1},
+    "asset_budget_gib": 2,
+    "export_budget_gib": 2
+  }
+}

@@ -68,3 +68,5 @@ openspec status
 ```
 
 OpenSpec commands in this repository resolve to `vhonta-dev-specs`. Review shared proposals and specs before implementing infrastructure changes, and link their pull requests to implementation pull requests.
+
+The [shared data services runbook](docs/shared-data-services-runbook.md) describes the private PostgreSQL pilot, application storage and role enrollment, workload federation, secret delivery and recovery exercises.

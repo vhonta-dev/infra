@@ -1,0 +1,99 @@
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: runtime
+  namespace: uchiva
+spec:
+  provider:
+    gcpsm:
+      projectID: unconfigured
+      auth:
+        workloadIdentityFederation:
+          audience: unconfigured
+          serviceAccountRef:
+            name: runtime-secrets
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: runtime-db
+  namespace: uchiva
+spec:
+  refreshInterval: 5m
+  secretStoreRef:
+    kind: SecretStore
+    name: runtime
+  target:
+    name: runtime-db
+    creationPolicy: Owner
+  data:
+  - secretKey: password
+    remoteRef:
+      key: uchiva-runtime-db-password
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: migration
+  namespace: uchiva-operations
+spec:
+  provider:
+    gcpsm:
+      projectID: unconfigured
+      auth:
+        workloadIdentityFederation:
+          audience: unconfigured
+          serviceAccountRef:
+            name: migration-secrets
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: migration-db
+  namespace: uchiva-operations
+spec:
+  refreshInterval: 5m
+  secretStoreRef:
+    kind: SecretStore
+    name: migration
+  target:
+    name: migration-db
+    creationPolicy: Owner
+  data:
+  - secretKey: password
+    remoteRef:
+      key: uchiva-migration-db-password
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: backup
+  namespace: uchiva-operations
+spec:
+  provider:
+    gcpsm:
+      projectID: unconfigured
+      auth:
+        workloadIdentityFederation:
+          audience: unconfigured
+          serviceAccountRef:
+            name: backup-secrets
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: backup-db
+  namespace: uchiva-operations
+spec:
+  refreshInterval: 5m
+  secretStoreRef:
+    kind: SecretStore
+    name: backup
+  target:
+    name: backup-db
+    creationPolicy: Owner
+  data:
+  - secretKey: password
+    remoteRef:
+      key: uchiva-backup-db-password
