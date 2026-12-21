@@ -20,3 +20,6 @@ gha-creds-*.json
 *.local.md
 *.local.json
 server-ca.pem
+
+# Local operator rollout scripts, instructions and validation evidence
+/scripts/rollout-local/
