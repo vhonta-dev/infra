@@ -126,7 +126,10 @@ import {
 }
 
 resource "google_logging_project_bucket_config" "default" {
-  project        = var.project_id
+  # The Logging provider stores the imported project as a canonical resource
+  # name. Match it for this existing bucket to avoid a spurious replacement.
+  # https://github.com/hashicorp/terraform-provider-google/issues/19137
+  project        = "projects/${var.project_id}"
   location       = var.logging_default_bucket_location
   bucket_id      = "_Default"
   retention_days = 30
