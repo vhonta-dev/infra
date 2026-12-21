@@ -259,3 +259,12 @@ systemctl daemon-reload
 systemctl enable --now k3s-health.timer >/dev/null
 
 /usr/local/bin/k3s kubectl wait --for=condition=Ready node --all --timeout=300s
+
+# The local ACME disk belongs to this single-node pilot. The Linux hostname
+# may be fully qualified on Compute Engine, so bind the PV to a stable label.
+mapfile -t nodes < <(/usr/local/bin/k3s kubectl get nodes -o name)
+if [[ ${#nodes[@]} != 1 ]]; then
+  echo 'Expected exactly one K3s node for the local ACME volume.' >&2
+  exit 1
+fi
+/usr/local/bin/k3s kubectl label "${nodes[0]}" platform.vhonta.dev/acme-storage=true --overwrite

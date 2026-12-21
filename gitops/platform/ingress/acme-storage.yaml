@@ -24,9 +24,9 @@ spec:
     required:
       nodeSelectorTerms:
         - matchExpressions:
-            - key: kubernetes.io/hostname
+            - key: platform.vhonta.dev/acme-storage
               operator: In
-              values: [shared-k3s]
+              values: ["true"]
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
