@@ -24,8 +24,7 @@ locals {
       "system:serviceaccount:${app}:runtime",
       "system:serviceaccount:${app}-operations:backup",
       "system:serviceaccount:${app}-operations:restore"
-    ]]),
-    local.rollout_probe_subjects
+    ]])
   )
   workload_audience  = "//iam.googleapis.com/projects/${var.project_number}/locations/global/workloadIdentityPools/k3s-workloads/providers/k3s-issuer"
   workload_principal = "principal://iam.googleapis.com/${google_iam_workload_identity_pool.k3s.name}/subject/"
