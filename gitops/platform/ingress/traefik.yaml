@@ -55,12 +55,8 @@ spec:
       existingClaim: traefik-acme
       path: /data
     certificatesResolvers:
-      staging:
-        acme:
-          caServer: https://acme-staging-v02.api.letsencrypt.org/directory
-          storage: /data/acme-staging.json
-          httpChallenge:
-            entryPoint: web
+      # The staging challenge has passed. Keep the staging ACME file on the PV,
+      # but stop loading that resolver so it cannot serve the staging certificate.
       letsencrypt:
         acme:
           caServer: https://acme-v02.api.letsencrypt.org/directory
