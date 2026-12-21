@@ -12,13 +12,16 @@ cat > "$work/delivery.json" <<'JSON'
 JSON
 python3 "$root/scripts/gitops/render-application.py" "$work/delivery.json" gitops-smoke validation > "$work/application.json"
 python3 - "$app_dir" "$work/application.json" <<'PYTHON'
-import json, sys
+import json, re, sys
 from pathlib import Path
 app = Path(sys.argv[1])
 source = json.loads(Path(sys.argv[2]).read_text())["spec"]["source"]
 old, new = source["kustomize"]["images"][0].split("=", 1)
 deployment = app / "deployment.yaml"
-deployment.write_text(deployment.read_text().replace("replicas: 0", "replicas: 1").replace("0" * 64, "a" * 64).replace("0" * 40, "b" * 40))
+fixture = deployment.read_text().replace("replicas: 0", "replicas: 1")
+fixture = re.sub(r"(?<=@sha256:)[0-9a-f]{64}", "a" * 64, fixture, count=1)
+fixture = re.sub(r'(?<=source-revision: ")[0-9a-f]{40}', "b" * 40, fixture, count=1)
+deployment.write_text(fixture)
 kustomization = app / "kustomization.yaml"
 kustomization.write_text(kustomization.read_text() + "images:\n  - name: " + old + "\n    newName: " + new + "\n")
 PYTHON

@@ -5,7 +5,7 @@ metadata:
 spec:
   # Enable one replica and replace the digest/source placeholders by reviewed
   # PR after the trusted publication workflow succeeds.
-  replicas: 0
+  replicas: 1
   revisionHistoryLimit: 3
   progressDeadlineSeconds: 180
   selector:
@@ -17,7 +17,7 @@ spec:
         app: gitops-validation
         platform.vhonta.dev/http-ingress: "true"
       annotations:
-        platform.vhonta.dev/source-revision: "0000000000000000000000000000000000000000"
+        platform.vhonta.dev/source-revision: "e33b2d602e183a12fb9412776b2e662058cce367"
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -28,7 +28,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: validation
-          image: registry.invalid/gitops-smoke/validation@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: registry.invalid/gitops-smoke/validation@sha256:b9366f25a61a01bbce8627a26d33d79f5a8c9af1dfacf043cf7194d64c86014d
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
