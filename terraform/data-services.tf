@@ -92,6 +92,7 @@ resource "google_sql_database" "application" {
 
 output "database_contract" {
   description = "Private operator inputs for client configuration. No passwords."
+  sensitive   = true
   value = {
     host      = google_sql_database_instance.shared.private_ip_address
     ca        = google_sql_database_instance.shared.server_ca_cert[0].cert
