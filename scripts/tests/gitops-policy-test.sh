@@ -39,3 +39,27 @@ if ruby "$root/scripts/gitops/validate.rb" "$work" > "$work/duplicate.log" 2>&1;
 fi
 grep -Eq 'Duplicate hostname route|Unassigned hostname' "$work/duplicate.log"
 echo 'Conflicting hostname rejected.'
+
+# The private stores must request a projected token with the same audience
+# accepted by the federation provider and used in the STS exchange.
+cat > "$work/workload.json" <<'JSON'
+{"project_id":"dummy-project","project_number":"123","audience":"//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/k3s-workloads/providers/k3s-issuer","buckets":{"uchiva-assets":"dummy-project-uchiva-assets","uchiva-exports":"dummy-project-uchiva-exports"}}
+JSON
+cat > "$work/database.json" <<'JSON'
+{"host":"10.61.0.5","ca":"-----BEGIN CERTIFICATE-----\nfixture\n-----END CERTIFICATE-----","databases":{"uchiva":{"database":"uchiva"}}}
+JSON
+python3 "$root/scripts/data-services/render-application.py" "$work/workload.json" "$work/database.json" > "$work/data-application.json"
+python3 - "$work/workload.json" "$work/data-application.json" <<'PYTHON'
+import json, sys
+from pathlib import Path
+audience = json.loads(Path(sys.argv[1]).read_text())["audience"]
+patches = json.loads(Path(sys.argv[2]).read_text())["spec"]["source"]["kustomize"]["patches"]
+stores = [json.loads(patch["patch"]) for patch in patches if patch["target"]["kind"] == "SecretStore"]
+assert len(stores) == 3
+for store in stores:
+    values = {operation["path"]: operation["value"] for operation in store}
+    prefix = "/spec/provider/gcpsm/auth/workloadIdentityFederation/"
+    assert values[prefix + "audience"] == audience
+    assert values[prefix + "serviceAccountRef/audiences"] == [audience]
+PYTHON
+echo 'All private SecretStores request the approved workload token audience.'
