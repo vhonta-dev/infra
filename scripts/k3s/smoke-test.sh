@@ -8,6 +8,9 @@ host_probe_pid=''
 trap 'if [[ -n "$host_probe_pid" ]]; then kill "$host_probe_pid" 2>/dev/null || true; fi; rm -rf "$work"' EXIT
 
 k() { k3s kubectl "$@"; }
+gitops_ingress_active() {
+  [[ -n $(k get validatingadmissionpolicybinding tenant-ingress-hosts --ignore-not-found -o name) ]]
+}
 owned_namespace() {
   [[ $(k get namespace "$1" -o 'jsonpath={.metadata.labels.platform\.vhonta\.dev/smoke}' 2>/dev/null) == 'true' ]]
 }
@@ -90,7 +93,8 @@ spec:
 YAML
       k -n "$namespace" rollout status deployment/smoke-http --timeout=300s
     done
-    k -n "${namespaces[0]}" apply -f - <<'YAML'
+    if ! gitops_ingress_active; then
+      k -n "${namespaces[0]}" apply -f - <<'YAML'
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -108,6 +112,7 @@ spec:
                 name: smoke-http
                 port: {number: 8080}
 YAML
+    fi
     ;;
   check)
     require_owned_namespaces
@@ -214,7 +219,11 @@ YAML
       echo 'Quota unexpectedly allowed an oversized workload' >&2; exit 1
     fi
     grep -qi 'exceeded quota' "$work/quota.log"
-    curl --fail --silent --show-error --max-time 10 -H 'Host: cluster-smoke.invalid' http://10.60.0.10/ | grep -Fx healthy >/dev/null
+    if gitops_ingress_active; then
+      echo "Verify HTTPS through the approved GitOps validation hostname separately."
+    else
+      curl --fail --silent --show-error --max-time 10 -H 'Host: cluster-smoke.invalid' http://10.60.0.10/ | grep -Fx healthy >/dev/null
+    fi
     k top nodes
     k top pods --all-namespaces
     echo 'Synthetic cluster policy and capacity checks passed.'

@@ -1,0 +1,78 @@
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  # The K3s v1.35.12+k3s1 packaged chart is 40.1.10+up40.1.0, Traefik 3.8.1.
+  valuesContent: |-
+    deployment:
+      replicas: 1
+    updateStrategy:
+      type: Recreate
+      rollingUpdate: null
+    resources:
+      requests:
+        cpu: 50m
+        memory: 96Mi
+      limits:
+        cpu: 250m
+        memory: 256Mi
+    ingressRoute:
+      dashboard:
+        enabled: false
+    providers:
+      kubernetesCRD:
+        allowCrossNamespace: false
+        allowExternalNameServices: false
+      kubernetesIngress:
+        allowExternalNameServices: false
+    ports:
+      web:
+        http:
+          redirections:
+            entryPoint:
+              to: websecure
+              scheme: https
+              permanent: true
+        transport:
+          respondingTimeouts:
+            readTimeout: 60s
+            writeTimeout: 900s
+            idleTimeout: 180s
+      websecure:
+        http:
+          maxHeaderBytes: 32768
+          tls:
+            enabled: true
+        transport:
+          respondingTimeouts:
+            readTimeout: 60s
+            writeTimeout: 900s
+            idleTimeout: 180s
+    persistence:
+      enabled: true
+      existingClaim: traefik-acme
+      path: /data
+    certificatesResolvers:
+      staging:
+        acme:
+          caServer: https://acme-staging-v02.api.letsencrypt.org/directory
+          storage: /data/acme-staging.json
+          httpChallenge:
+            entryPoint: web
+      letsencrypt:
+        acme:
+          caServer: https://acme-v02.api.letsencrypt.org/directory
+          storage: /data/acme.json
+          httpChallenge:
+            entryPoint: web
+---
+apiVersion: traefik.io/v1alpha1
+kind: TLSOption
+metadata:
+  name: default
+  namespace: kube-system
+spec:
+  minVersion: VersionTLS12
+  sniStrict: true

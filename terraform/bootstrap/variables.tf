@@ -91,3 +91,19 @@ variable "k3s_jwks_json" {
     error_message = "Provide a nonempty public JWKS document."
   }
 }
+
+variable "uchiva_publisher" {
+  description = "Approved Uchiva repository ID and exact protected-main publication workflow, enrolled when its application migration is reviewed."
+  type = object({
+    repository_id = string
+    workflow_ref  = string
+  })
+  default = null
+  validation {
+    condition = var.uchiva_publisher == null ? true : (
+      can(regex("^[0-9]+$", var.uchiva_publisher.repository_id)) &&
+      can(regex("^vhonta-dev/uchiva/\\.github/workflows/[A-Za-z0-9_.-]+\\.ya?ml@refs/heads/main$", var.uchiva_publisher.workflow_ref))
+    )
+    error_message = "Use the verified numeric repository ID and an approved Uchiva workflow on main."
+  }
+}

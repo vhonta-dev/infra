@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: validation
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls.certresolver: staging
+    traefik.ingress.kubernetes.io/router.middlewares: gitops-smoke-validation-limits@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [gitops-test.vhonta.dev]
+  rules:
+    - host: gitops-test.vhonta.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: validation
+                port:
+                  number: 8080

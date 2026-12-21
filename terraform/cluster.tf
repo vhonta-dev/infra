@@ -94,14 +94,15 @@ resource "google_compute_instance" "node" {
   }
 
   metadata = {
-    enable-oslogin         = "TRUE"
-    enable-oslogin-2fa     = "TRUE"
-    block-project-ssh-keys = "TRUE"
-    serial-port-enable     = "FALSE"
-    startup-script         = file("${path.module}/../scripts/k3s/bootstrap.sh")
-    k3s-health-script      = file("${path.module}/../scripts/k3s/health.py")
-    k3s-data-apps          = jsonencode(keys(local.data_apps))
-    k3s-database-instance  = local.database_name
+    enable-oslogin            = "TRUE"
+    enable-oslogin-2fa        = "TRUE"
+    block-project-ssh-keys    = "TRUE"
+    serial-port-enable        = "FALSE"
+    startup-script            = file("${path.module}/../scripts/k3s/bootstrap.sh")
+    k3s-health-script         = file("${path.module}/../scripts/k3s/health.py")
+    k3s-data-apps             = jsonencode(keys(local.data_apps))
+    k3s-database-instance     = local.database_name
+    k3s-registry-repositories = jsonencode(keys(local.registry_repositories))
   }
 
   scheduling {

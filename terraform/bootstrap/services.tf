@@ -1,9 +1,11 @@
 resource "google_project_service" "governance" {
   for_each = toset([
+    "artifactregistry.googleapis.com",
     "billingbudgets.googleapis.com",
     "cloudbilling.googleapis.com",
     "cloudresourcemanager.googleapis.com",
     "compute.googleapis.com",
+    "dns.googleapis.com",
     "iap.googleapis.com",
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",

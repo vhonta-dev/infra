@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - acme-storage.yaml
+  - traefik.yaml
+  - host-admission.yaml
+  - validation-middleware.yaml
+configMapGenerator:
+  - name: ingress-host-owners
+    namespace: kube-system
+    envs:
+      - hosts.env
+generatorOptions:
+  disableNameSuffixHash: true

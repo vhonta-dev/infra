@@ -1,0 +1,4 @@
+{
+  "uchiva": {"cleanup_enabled": false},
+  "gitops-smoke": {"cleanup_enabled": false}
+}

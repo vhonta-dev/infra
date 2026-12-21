@@ -1,0 +1,28 @@
+name: Publish GitOps validation image
+on:
+  workflow_dispatch:
+    inputs:
+      unhealthy:
+        description: Build the intentionally unhealthy recovery exercise image
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: gitops-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test and publish synthetic image by digest
+        env:
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          UNHEALTHY: ${{ inputs.unhealthy }}
+        run: bash scripts/gitops/publish-smoke.sh

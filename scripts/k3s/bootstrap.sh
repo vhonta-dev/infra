@@ -29,6 +29,31 @@ if ! printf '%s  %s\n' "$checksum" /usr/local/bin/k3s | sha256sum --check --stat
   changed=true
 fi
 
+# Use the credential provider and SHA-512 pinned by Kubernetes v1.35.12's
+# GCE installation scripts. Kubelet invokes it only for enrolled repositories.
+provider_version='v0.0.2-gke.4'
+provider_checksum='156058e5b3994cba91c23831774033e0d505d6d8b80f43541ef6af91b320fd9dfaabe42ec8a8887b51d87104c2b57e1eb895649d681575ffc80dd9aee8e563db'
+install -d -m 0755 /usr/local/libexec/kubelet-credential-providers
+provider=/usr/local/libexec/kubelet-credential-providers/auth-provider-gcp
+if ! printf '%s  %s\n' "$provider_checksum" "$provider" | sha512sum --check --status; then
+  curl --fail --silent --show-error --location --retry 4 \
+    "https://storage.googleapis.com/gke-release/auth-provider-gcp/${provider_version}/linux_amd64/auth-provider-gcp" \
+    --output "$work/auth-provider-gcp"
+  printf '%s  %s\n' "$provider_checksum" "$work/auth-provider-gcp" | sha512sum --check --status
+  install -m 0755 "$work/auth-provider-gcp" "$provider.new"
+  mv "$provider.new" "$provider"
+  changed=true
+fi
+
+# ACME account and certificate files live on the separately protected boot
+# disk. Only the single Traefik pod's non-root UID can access this directory.
+install -d -o 65532 -g 65532 -m 0700 /var/lib/rancher/k3s/traefik-acme
+for acme_file in acme.json acme-staging.json; do
+  if [[ ! -e /var/lib/rancher/k3s/traefik-acme/$acme_file ]]; then
+    install -o 65532 -g 65532 -m 0600 /dev/null "/var/lib/rancher/k3s/traefik-acme/$acme_file"
+  fi
+done
+
 install -d -m 0700 /etc/rancher/k3s
 cat >"$work/config.yaml" <<'YAML'
 cluster-cidr: 10.42.0.0/16
@@ -42,6 +67,8 @@ disable:
 kubelet-arg:
   - "system-reserved=cpu=200m,memory=512Mi"
   - "kube-reserved=cpu=200m,memory=512Mi"
+  - "image-credential-provider-config=/etc/rancher/k3s/credential-provider.json"
+  - "image-credential-provider-bin-dir=/usr/local/libexec/kubelet-credential-providers"
 YAML
 
 replace_if_changed() {
@@ -51,6 +78,32 @@ replace_if_changed() {
   fi
 }
 replace_if_changed "$work/config.yaml" /etc/rancher/k3s/config.yaml 0600
+
+# Read the private project and the reviewed repository names from VM metadata.
+# Neither is a long-lived credential; the plugin retrieves a fresh metadata token.
+python3 - "$work/credential-provider.json" <<'PYTHON'
+import json, sys, urllib.request
+
+def metadata(path):
+    request = urllib.request.Request("http://169.254.169.254/computeMetadata/v1/" + path, headers={"Metadata-Flavor": "Google"})
+    with urllib.request.urlopen(request, timeout=5) as response:
+        return response.read().decode()
+
+project = metadata("project/project-id")
+repositories = json.loads(metadata("instance/attributes/k3s-registry-repositories"))
+config = {
+    "apiVersion": "kubelet.config.k8s.io/v1",
+    "kind": "CredentialProviderConfig",
+    "providers": [{
+        "name": "auth-provider-gcp", "apiVersion": "credentialprovider.kubelet.k8s.io/v1",
+        "matchImages": [f"europe-central2-docker.pkg.dev/{project}/{repository}" for repository in repositories],
+        "args": ["get-credentials", "--v=0"], "defaultCacheDuration": "1m",
+    }],
+}
+with open(sys.argv[1], "w") as stream:
+    json.dump(config, stream, indent=2)
+PYTHON
+replace_if_changed "$work/credential-provider.json" /etc/rancher/k3s/credential-provider.json 0600
 
 # The VM resolver may forward to the metadata IP. Give CoreDNS explicit
 # upstreams so the pod metadata restriction does not break public DNS.

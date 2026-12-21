@@ -1,0 +1,75 @@
+#!/usr/bin/env ruby
+# Validate rendered, credential-free GitOps sources without a live cluster.
+require 'open3'
+require 'pathname'
+require 'yaml'
+
+root = Pathname.new(ARGV.fetch(0, File.expand_path('../..', __dir__)))
+registry = root.join('gitops/platform/ingress/hosts.env')
+owners = {}
+registry.each_line do |line|
+  line = line.strip
+  next if line.empty? || line.start_with?('#')
+  hostname, owner = line.split('=', 2)
+  abort "Invalid hostname ownership entry: #{hostname}" unless hostname.match?(/\A[a-z0-9-]+(?:\.[a-z0-9-]+)+\z/) && owner&.match?(/\A[a-z0-9-]+\/[a-z0-9-]+\z/)
+  abort "Duplicate hostname assignment: #{hostname}" if owners.key?(hostname)
+  owners[hostname] = owner
+end
+
+def manifests(path)
+  output, error, status = Open3.capture3('kubectl', 'kustomize', path.to_s)
+  abort "Unable to render #{path}: #{error}" unless status.success?
+  output.split(/^---\s*$/).map do |document|
+    YAML.safe_load(document, aliases: false)
+  end.compact
+end
+
+seen = {}
+platform = root.join('gitops/platform')
+paths = [platform] + root.join('gitops/apps').children.select { |path| path.join('kustomization.yaml').file? }
+paths.each do |path|
+  is_app = path != platform
+  manifests(path).each do |manifest|
+    kind = manifest.fetch('kind')
+    metadata = manifest.fetch('metadata')
+    owner = "#{metadata['namespace']}/#{metadata['name']}"
+    if is_app
+      abort "Forbidden namespace or resource in #{path.basename}: #{owner} #{kind}" unless metadata['namespace'] == path.basename.to_s && %w[Deployment Service ConfigMap Ingress].include?(kind)
+    end
+    if is_app && kind == 'Service'
+      spec = manifest.fetch('spec')
+      abort "Public or external service forbidden for #{owner}" unless spec.fetch('type', 'ClusterIP') == 'ClusterIP' && spec.fetch('externalIPs', []).empty?
+    end
+    if kind == 'Ingress'
+      spec = manifest.fetch('spec')
+      rules = spec.fetch('rules', [])
+      abort "Ingress #{owner} requires approved explicit TLS routes" if spec['ingressClassName'] != 'traefik' || spec['defaultBackend'] || rules.empty?
+      annotations = metadata.fetch('annotations', {})
+      expected_middleware = "#{metadata['namespace']}-#{metadata['name']}-limits@kubernetescrd"
+      abort "Ingress #{owner} lacks its approved HTTPS settings" unless annotations['traefik.ingress.kubernetes.io/router.entrypoints'] == 'websecure' && %w[staging letsencrypt].include?(annotations['traefik.ingress.kubernetes.io/router.tls.certresolver']) && annotations['traefik.ingress.kubernetes.io/router.middlewares'] == expected_middleware
+      hosts = rules.map { |rule| rule.fetch('host') }
+      tls_hosts = spec.fetch('tls', []).flat_map { |tls| tls.fetch('hosts', []) }
+      abort "TLS host mismatch for #{owner}" unless hosts.sort == tls_hosts.sort
+      hosts.each do |hostname|
+        abort "Duplicate hostname route: #{hostname} (#{seen[hostname]} and #{owner})" if seen.key?(hostname)
+        abort "Unassigned hostname #{hostname} for #{owner}" unless owners[hostname] == owner
+        seen[hostname] = owner
+      end
+    end
+    next unless is_app && kind == 'Deployment'
+    deployment = manifest.fetch('spec')
+    template = deployment.fetch('template')
+    source = template.fetch('metadata').fetch('annotations', {})['platform.vhonta.dev/source-revision']
+    disabled = deployment.fetch('replicas', 1).zero?
+    abort "Missing or invalid source revision for #{owner}" unless source&.match?(/\A[0-9a-f]{40}\z/) && (disabled || source != '0' * 40)
+    pod = template.fetch('spec')
+    (pod.fetch('containers') + pod.fetch('initContainers', [])).each do |container|
+      image = container.fetch('image')
+      abort "Image must use a reviewed private registry digest for #{owner}" unless image.match?(%r{\Aregistry\.invalid/#{Regexp.escape(path.basename.to_s)}/[a-z0-9._-]+@sha256:[0-9a-f]{64}\z}) && (disabled || !image.end_with?('0' * 64))
+      resources = container.fetch('resources', {})
+      abort "Missing bounded resources for #{owner}" unless %w[requests limits].all? { |key| %w[cpu memory ephemeral-storage].all? { |name| resources.fetch(key, {}).key?(name) } }
+    end
+    abort "Missing readiness or liveness probe for #{owner}" unless pod.fetch('containers').all? { |container| container.key?('readinessProbe') && container.key?('livenessProbe') }
+  end
+end
+puts 'GitOps manifests, hostname ownership, digest pins and resource contracts passed.'
