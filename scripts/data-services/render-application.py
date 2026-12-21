@@ -54,6 +54,8 @@ def main():
             patches.append(patch("SecretStore", role, namespace, [
                 {"op": "replace", "path": "/spec/provider/gcpsm/projectID", "value": project},
                 {"op": "replace", "path": "/spec/provider/gcpsm/auth/workloadIdentityFederation/audience", "value": audience},
+                # The TokenRequest audience is distinct from the STS audience.
+                {"op": "add", "path": "/spec/provider/gcpsm/auth/workloadIdentityFederation/serviceAccountRef/audiences", "value": [audience]},
             ]))
     patches.append(patch("CronJob", "database-export", "uchiva-operations", [
         {"op": "replace", "path": "/spec/suspend", "value": not args.enable_exports},
