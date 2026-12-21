@@ -14,8 +14,7 @@ configs:
     accounts.uchiva-operator: login
     accounts.uchiva-operator.enabled: false
     accounts.gitops-smoke-operator: login
-    # Temporarily enabled for the reviewed scoped operator acceptance exercise.
-    accounts.gitops-smoke-operator.enabled: true
+    accounts.gitops-smoke-operator.enabled: false
   params:
     server.insecure: false
     controller.status.processors: 5
