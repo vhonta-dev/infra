@@ -107,6 +107,19 @@ resource "google_storage_bucket" "application" {
     }
   }
 
+  # Receipts cover the full independent export retention. The bucket's
+  # existing seven-day soft-delete policy also covers lifecycle erasure.
+  dynamic "lifecycle_rule" {
+    for_each = each.key == "uchiva-assets" ? [1] : []
+    content {
+      action { type = "Delete" }
+      condition {
+        age            = 14
+        matches_prefix = ["deletion-receipts/"]
+      }
+    }
+  }
+
   lifecycle {
     prevent_destroy = true
   }
@@ -117,10 +130,40 @@ resource "google_storage_bucket" "application" {
 resource "google_storage_bucket_iam_policy" "assets" {
   for_each = local.data_apps
   bucket   = google_storage_bucket.application["${each.key}-assets"].name
-  policy_data = jsonencode({ bindings = [
-    { role = "roles/storage.admin", members = sort(tolist(var.bootstrap_maintainers)) },
-    { role = "roles/storage.objectUser", members = ["${local.workload_principal}system:serviceaccount:${each.key}:runtime"] }
-  ] })
+  policy_data = jsonencode({
+    version = 3
+    bindings = concat([
+      { role = "roles/storage.admin", members = sort(tolist(var.bootstrap_maintainers)) },
+      ], [for binding in [
+        {
+          role    = "roles/storage.objectUser"
+          members = ["${local.workload_principal}system:serviceaccount:${each.key}:runtime"]
+          condition = {
+            title       = "avatarObjects"
+            expression  = "!resource.name.startsWith('projects/_/buckets/${google_storage_bucket.application["${each.key}-assets"].name}/objects/deletion-receipts/')"
+            description = "Allow normal avatar operations and listing outside the protected receipt prefix."
+          }
+        },
+        {
+          role    = "roles/storage.objectCreator"
+          members = ["${local.workload_principal}system:serviceaccount:${each.key}:runtime"]
+          condition = {
+            title      = "createDeletionReceipts"
+            expression = "resource.name.startsWith('projects/_/buckets/${google_storage_bucket.application["${each.key}-assets"].name}/objects/deletion-receipts/')"
+          }
+        },
+        {
+          role    = "roles/storage.objectViewer"
+          members = ["${local.workload_principal}system:serviceaccount:${each.key}:runtime"]
+          condition = {
+            title      = "verifyDeletionReceipts"
+            expression = "resource.name.startsWith('projects/_/buckets/${google_storage_bucket.application["${each.key}-assets"].name}/objects/deletion-receipts/')"
+          }
+        },
+        ] : binding if each.key == "uchiva"], [for binding in [
+        { role = "roles/storage.objectUser", members = ["${local.workload_principal}system:serviceaccount:${each.key}:runtime"] }
+    ] : binding if each.key != "uchiva"])
+  })
 }
 
 resource "google_storage_bucket_iam_policy" "exports" {

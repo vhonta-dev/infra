@@ -4,6 +4,7 @@ namespace: uchiva
 resources:
   - ../../policies
   - deployer.yaml
+  - push-egress.yaml
 patches:
   - target:
       kind: Role
@@ -15,3 +16,13 @@ patches:
       - op: replace
         path: /rules/1/verbs
         value: [get, list, watch]
+  - target:
+      kind: NetworkPolicy
+      name: dns-and-internal-services
+    patch: |-
+      - op: replace
+        path: /spec/podSelector
+        value:
+          matchExpressions:
+            - key: platform.vhonta.dev/push-egress
+              operator: DoesNotExist

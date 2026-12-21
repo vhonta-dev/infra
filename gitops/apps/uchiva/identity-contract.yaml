@@ -1,0 +1,10 @@
+# Values are supplied by the private application renderer.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  namespace: uchiva
+  name: identity-contract
+data:
+  FIREBASE_PROJECT_ID: vhonta-uchiva-auth
+  UCHIVA_OWNER_FIREBASE_UID: unconfigured
+  credentials.json: '{}'

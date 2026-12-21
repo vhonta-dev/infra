@@ -2,6 +2,8 @@
 
 Shared change [establish-gitops-delivery](https://github.com/vhonta-dev/specs/tree/main/openspec/changes/establish-gitops-delivery). Use the disposable `gitops-smoke` application and owner-approved `gitops-test.vhonta.dev` hostname. Keep verified cloud identifiers, administrative data, live diffs, events, logs, certificate material and detailed evidence in the authorized private workspace.
 
+For the Uchiva production application, follow the [Uchiva onboarding runbook](uchiva-onboarding-runbook.md) for publisher enrollment, private runtime and proxy configuration, certificate preparation and migration jobs.
+
 ## Review and provision the regional services
 
 Confirm the [governance](governance-runbook.md) and [cluster](shared-cluster-runbook.md) readiness exercises have passed. Review the [cost estimate](governance-cost-estimate.md), registry and DNS SKUs, quota and node capacity. The initial Artifact Registry allocations are `uchiva` and `gitops-smoke`, each a private Warsaw Docker repository. Cleanup is in dry-run mode. It keeps at least five recent versions per package plus all `active-` and `rollback-` tagged versions, and proposes deletion after 30 days. Artifact Registry data-write audit logging is enabled for cleanup dry-run events. Wait at least a day for the service evaluation, then query Cloud Logging for `protoPayload.serviceName="artifactregistry.googleapis.com" AND protoPayload.request.validateOnly=true`. Before changing `cleanup_enabled` in `terraform/enrollment/registry.json`, privately inspect the evaluated results and verify that the exact currently reviewed and rollback digests are retained. The deletion mode change requires its own reviewed platform plan.

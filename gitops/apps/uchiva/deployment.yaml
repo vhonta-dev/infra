@@ -1,0 +1,141 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: uchiva
+  name: uchiva
+spec:
+  # Activate only with a reviewed image digest, source revision and verified
+  # private configuration. Recreate preserves the five-connection DB budget.
+  replicas: 0
+  strategy:
+    type: Recreate
+  revisionHistoryLimit: 2
+  progressDeadlineSeconds: 180
+  selector:
+    matchLabels:
+      app: uchiva
+  template:
+    metadata:
+      labels:
+        app: uchiva
+        platform.vhonta.dev/http-ingress: "true"
+      annotations:
+        platform.vhonta.dev/source-revision: "0000000000000000000000000000000000000000"
+    spec:
+      serviceAccountName: runtime
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: uchiva
+          image: registry.invalid/uchiva/uchiva@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: NODE_OPTIONS
+              value: --max-old-space-size=256
+            - name: PGHOST
+              valueFrom:
+                configMapKeyRef: {name: data-contract, key: PGHOST}
+            - name: PGDATABASE
+              valueFrom:
+                configMapKeyRef: {name: data-contract, key: PGDATABASE}
+            - name: PGSSLMODE
+              valueFrom:
+                configMapKeyRef: {name: data-contract, key: PGSSLMODE}
+            - name: PGSSLROOTCERT
+              valueFrom:
+                configMapKeyRef: {name: data-contract, key: PGSSLROOTCERT}
+            - name: PGUSER
+              value: uchiva_runtime
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: {name: runtime-db, key: password}
+            - name: ASSET_BUCKET
+              valueFrom:
+                configMapKeyRef: {name: data-contract, key: ASSET_BUCKET}
+            - name: GOOGLE_APPLICATION_CREDENTIALS
+              value: /var/run/gcp-assets/credentials.json
+            - name: FIREBASE_ADMIN_CREDENTIALS
+              value: /var/run/firebase-admin/credentials.json
+            - name: FIREBASE_PROJECT_ID
+              valueFrom:
+                configMapKeyRef: {name: identity-contract, key: FIREBASE_PROJECT_ID}
+            - name: UCHIVA_OWNER_FIREBASE_UID
+              valueFrom:
+                configMapKeyRef: {name: identity-contract, key: UCHIVA_OWNER_FIREBASE_UID}
+            - name: APPLICATION_SESSION_ORIGIN
+              value: https://uchiva.vhonta.dev
+            - name: APPLICATION_SESSION_KEY_ID
+              valueFrom:
+                secretKeyRef: {name: uchiva-runtime-app, key: APPLICATION_SESSION_KEY_ID}
+            - name: APPLICATION_SESSION_KEYS
+              valueFrom:
+                secretKeyRef: {name: uchiva-runtime-app, key: APPLICATION_SESSION_KEYS}
+            - name: APPLICATION_SESSION_RECOVERY_KEY
+              valueFrom:
+                secretKeyRef: {name: uchiva-runtime-app, key: APPLICATION_SESSION_RECOVERY_KEY}
+            - name: VAPID_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef: {name: uchiva-runtime-app, key: VAPID_PUBLIC_KEY}
+            - name: VAPID_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef: {name: uchiva-runtime-app, key: VAPID_PRIVATE_KEY}
+            - name: VAPID_SUBJECT
+              value: https://uchiva.vhonta.dev
+            - name: WEB_PUSH_PROXY_URL
+              value: http://push-proxy.uchiva.svc.cluster.local:3128
+          startupProbe:
+            httpGet: {path: /api/health, port: 8080}
+            periodSeconds: 5
+            failureThreshold: 12
+          readinessProbe:
+            httpGet: {path: /api/db/health, port: 8080}
+            periodSeconds: 5
+            timeoutSeconds: 4
+          livenessProbe:
+            httpGet: {path: /api/health, port: 8080}
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: {cpu: 180m, memory: 192Mi, ephemeral-storage: 128Mi}
+            limits: {cpu: 350m, memory: 384Mi, ephemeral-storage: 512Mi}
+          volumeMounts:
+            - {name: ca, mountPath: /etc/postgresql-ca, readOnly: true}
+            - {name: asset-credential, mountPath: /var/run/gcp-assets, readOnly: true}
+            - {name: firebase-credential, mountPath: /var/run/firebase-admin, readOnly: true}
+            - {name: workload-token, mountPath: /var/run/workload, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: ca
+          configMap:
+            name: data-contract
+            items: [{key: ca.pem, path: ca.pem}]
+        - name: asset-credential
+          configMap:
+            name: data-contract
+            items: [{key: credentials.json, path: credentials.json}]
+        - name: firebase-credential
+          configMap:
+            name: identity-contract
+            items: [{key: credentials.json, path: credentials.json}]
+        - name: workload-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: unconfigured
+                  expirationSeconds: 600
+                  path: token
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}

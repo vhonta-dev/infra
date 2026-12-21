@@ -104,6 +104,6 @@ variable "uchiva_publisher" {
       can(regex("^[0-9]+$", var.uchiva_publisher.repository_id)) &&
       can(regex("^vhonta-dev/uchiva/\\.github/workflows/[A-Za-z0-9_.-]+\\.ya?ml@refs/heads/main$", var.uchiva_publisher.workflow_ref))
     )
-    error_message = "Use the verified numeric repository ID and an approved Uchiva workflow on main."
+    error_message = "Use the verified numeric repository ID and an approved Uchiva workflow on main in the uchiva-publish environment."
   }
 }

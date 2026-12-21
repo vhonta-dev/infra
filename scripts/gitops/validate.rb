@@ -29,7 +29,18 @@ platform = root.join('gitops/platform')
 paths = [platform] + root.join('gitops/apps').children.select { |path| path.join('kustomization.yaml').file? }
 paths.each do |path|
   is_app = path != platform
-  manifests(path).each do |manifest|
+  rendered = manifests(path)
+  if is_app && path.basename.to_s == "uchiva"
+    deployments = rendered.select { |resource| resource["kind"] == "Deployment" }
+    abort "Uchiva requires the runtime and push proxy deployments" unless deployments.map { |d| d.dig("metadata", "name") }.sort == %w[push-proxy uchiva]
+    releases = deployments.map do |d|
+      spec = d.fetch("spec")
+      abort "Uchiva requires at most one replica and Recreate" unless [0, 1].include?(spec["replicas"]) && spec.dig("strategy", "type") == "Recreate"
+      [spec["replicas"], spec.dig("template", "metadata", "annotations", "platform.vhonta.dev/source-revision"), spec.dig("template", "spec", "containers", 0, "image")]
+    end
+    abort "Uchiva runtime and proxy must share one reviewed release" unless releases.uniq.size == 1
+  end
+  rendered.each do |manifest|
     kind = manifest.fetch('kind')
     metadata = manifest.fetch('metadata')
     owner = "#{metadata['namespace']}/#{metadata['name']}"
@@ -47,6 +58,7 @@ paths.each do |path|
       annotations = metadata.fetch('annotations', {})
       expected_middleware = "#{metadata['namespace']}-#{metadata['name']}-limits@kubernetescrd"
       abort "Ingress #{owner} lacks its approved HTTPS settings" unless annotations['traefik.ingress.kubernetes.io/router.entrypoints'] == 'websecure' && %w[staging letsencrypt].include?(annotations['traefik.ingress.kubernetes.io/router.tls.certresolver']) && annotations['traefik.ingress.kubernetes.io/router.middlewares'] == expected_middleware
+      abort "Uchiva requires the production certificate resolver" if owner == "uchiva/uchiva" && annotations["traefik.ingress.kubernetes.io/router.tls.certresolver"] != "letsencrypt"
       hosts = rules.map { |rule| rule.fetch('host') }
       tls_hosts = spec.fetch('tls', []).flat_map { |tls| tls.fetch('hosts', []) }
       abort "TLS host mismatch for #{owner}" unless hosts.sort == tls_hosts.sort
