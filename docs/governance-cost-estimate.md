@@ -38,3 +38,16 @@ Shared change [provide-shared-data-services](https://github.com/vhonta-dev/specs
 | **Incremental pilot total** | | **14.10** |
 
 At the previous illustrative exchange rate this is about 324 CZK monthly, yielding about 1,553 CZK total platform allocation and 147 CZK margin against the 1,700 CZK target. At the 20 GiB disk ceiling, allow another 48 CZK plus corresponding backup/WAL growth. Verify the rates and actual backup bytes before approval using [Cloud SQL prices](https://cloud.google.com/sql/pricing), [storage prices](https://cloud.google.com/storage/pricing), [Secret Manager prices](https://cloud.google.com/secret-manager/pricing) and [monitoring prices](https://cloud.google.com/products/observability/pricing). A one-day synthetic PITR drill at the same tier adds roughly $0.30 compute, $0.07 disk and metered backup/storage/operations. Include overlapping service allocations and deletion timing in the approved estimate. External Secrets runs on the existing node, with capacity measured before onboarding. Shared-core instances lack a Cloud SQL SLA and have limited memory. Decide on a separately priced upgrade before serving real application data if capacity or reliability is insufficient.
+
+## GitOps delivery pilot estimate
+
+Shared change [establish-gitops-delivery](https://github.com/vhonta-dev/specs/tree/main/openspec/changes/establish-gitops-delivery). Use the existing node and IPv4 address. The owner-approved dedicated Cloud DNS zone is `gitops-test.vhonta.dev`; confirm regional and account-specific CZK prices before approval.
+
+| Resource | Monthly allocation | USD estimate |
+| --- | --- | ---: |
+| Two private Warsaw Artifact Registry allocations | 2 GiB total × $0.10 planning allowance | 0.20 |
+| Dedicated Cloud DNS validation zone | One zone, low-volume DNS queries | 0.21 |
+| Registry transfer, validation workload and requests | Low-volume regional pulls and validation traffic | 0.20 |
+| **Incremental pilot total** | | **0.61** |
+
+See [Artifact Registry pricing](https://cloud.google.com/artifact-registry/pricing) and [Cloud DNS pricing](https://cloud.google.com/dns/pricing). At 23 CZK/USD the illustrative increment is about 14 CZK per month, totaling about 1,567 CZK after the data-services pilot and leaving 133 CZK margin against 1,700 CZK. Verify real registry storage, retention and pull costs. Argo CD, Traefik and the synthetic workload share the existing VM; measure the resources consumed by all controllers and the available node headroom. Any node increase or registry storage growth needs a separate reviewed cost and capacity decision.

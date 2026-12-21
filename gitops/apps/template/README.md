@@ -1,0 +1,5 @@
+# Application desired-state template
+
+Copy the working [validation example](../gitops-smoke/) to `gitops/apps/<app>/`. Use the enrolled namespace and AppProject, a digest-pinned image path with the `registry.invalid/<app>/<image>` placeholder, the source commit annotation, a readiness and liveness contract, explicit resource requests and limits, and a ClusterIP service. Assign only an approved hostname in the platform ownership registry, and create its rate/concurrent request middleware through a reviewed platform change. An application without ingress can omit the ingress manifest.
+
+The operator-owned Application patches only the registry hostname/project prefix from the private Terraform output. The reviewed source commit and image digest are set in Git. For app-specific migration jobs use the approved operational namespace and the data-service contract. Use the [GitOps delivery runbook](../../../docs/gitops-delivery-runbook.md) for publication, digest review, protected tags, deployment, verification and rollback.

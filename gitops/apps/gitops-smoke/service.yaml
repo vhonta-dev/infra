@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: validation
+spec:
+  type: ClusterIP
+  selector:
+    app: gitops-validation
+  ports:
+    - port: 8080
+      targetPort: 8080

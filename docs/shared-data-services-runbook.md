@@ -26,7 +26,7 @@ Shared change [provide-shared-data-services](https://github.com/vhonta-dev/specs
 
 ## Reconcile workload identities and secrets
 
-After GitOps is installed, apply the pinned External Secrets Application from `gitops/platform/data-services-bootstrap/external-secrets.yaml` through the private Argo administration path. Wait for its controller, CRDs and admission webhook to be ready and inspect the rendered RBAC. The controller's TokenRequest permission is granted only for the named secret identities by the data-services manifests. It does not process cluster stores. Tenant deployment RBAC cannot modify SecretStores, service accounts or operational namespaces.
+After GitOps is installed, the platform root reconciles the pinned External Secrets Application from `gitops/platform/data-services-bootstrap/external-secrets.yaml`. Wait for its controller, CRDs and admission webhook to be ready and inspect the rendered RBAC. The controller's TokenRequest permission is granted only for the named secret identities by the data-services manifests. It does not process cluster stores. Tenant deployment RBAC cannot modify SecretStores, service accounts or operational namespaces.
 
 Generate the actual data-services Application using the two private Terraform outputs and apply from the reviewed checkout. Inspect the resulting private app diff before syncing. The public source pins the manifests, while the privately stored Application supplies non-secret deployment contract patches. Export scheduling is suspended until provisioning and the isolated export drill succeed.
 

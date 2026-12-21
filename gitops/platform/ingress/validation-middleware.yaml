@@ -1,0 +1,30 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: validation-rate
+  namespace: gitops-smoke
+spec:
+  rateLimit:
+    average: 10
+    burst: 20
+    period: 1s
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: validation-concurrent
+  namespace: gitops-smoke
+spec:
+  inFlightReq:
+    amount: 10
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: validation-limits
+  namespace: gitops-smoke
+spec:
+  chain:
+    middlewares:
+      - name: validation-rate
+      - name: validation-concurrent

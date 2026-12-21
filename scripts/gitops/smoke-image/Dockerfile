@@ -1,0 +1,7 @@
+FROM python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+ARG FAIL_READY=0
+ENV FAIL_READY=${FAIL_READY} PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+COPY server.py /opt/validation/server.py
+USER 10001:10001
+EXPOSE 8080
+CMD ["python", "/opt/validation/server.py"]

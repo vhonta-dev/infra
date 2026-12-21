@@ -1,0 +1,65 @@
+# Helm chart argo-cd 10.20.12 (Argo CD 3.6.6).
+global:
+  networkPolicy:
+    create: false
+  logging:
+    level: warn
+configs:
+  cm:
+    admin.enabled: true
+    users.anonymous.enabled: false
+    exec.enabled: false
+    statusbadge.enabled: false
+    application.resourceTrackingMethod: annotation
+    accounts.uchiva-operator: login
+    accounts.uchiva-operator.enabled: false
+    accounts.gitops-smoke-operator: login
+    accounts.gitops-smoke-operator.enabled: false
+  params:
+    server.insecure: false
+    controller.status.processors: 5
+    controller.operation.processors: 2
+    reposerver.parallelism.limit: 2
+  rbac:
+    policy.default: role:authenticated
+    policy.csv: |
+      p, role:uchiva-operator, applications, get, uchiva/*, allow
+      p, role:uchiva-operator, logs, get, uchiva/*, allow
+      g, uchiva-operator, role:uchiva-operator
+      p, role:gitops-smoke-operator, applications, get, gitops-smoke/*, allow
+      p, role:gitops-smoke-operator, logs, get, gitops-smoke/*, allow
+      g, gitops-smoke-operator, role:gitops-smoke-operator
+controller:
+  replicas: 1
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: 400m, memory: 512Mi}
+server:
+  replicas: 1
+  service:
+    type: ClusterIP
+  ingress:
+    enabled: false
+  resources:
+    requests: {cpu: 50m, memory: 96Mi}
+    limits: {cpu: 200m, memory: 256Mi}
+repoServer:
+  replicas: 1
+  resources:
+    requests: {cpu: 100m, memory: 192Mi}
+    limits: {cpu: 400m, memory: 512Mi}
+redis:
+  enabled: true
+  resources:
+    requests: {cpu: 25m, memory: 64Mi}
+    limits: {cpu: 100m, memory: 128Mi}
+redis-ha:
+  enabled: false
+dex:
+  enabled: false
+applicationSet:
+  enabled: false
+notifications:
+  enabled: false
+commitServer:
+  enabled: false

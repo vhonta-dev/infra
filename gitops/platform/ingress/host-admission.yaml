@@ -1,0 +1,82 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: tenant-ingress-hosts
+spec:
+  failurePolicy: Fail
+  paramKind:
+    apiVersion: v1
+    kind: ConfigMap
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [networking.k8s.io]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [ingresses]
+  variables:
+    - name: owner
+      expression: object.metadata.namespace + '/' + object.metadata.name
+  validations:
+    - expression: >-
+        has(object.spec.ingressClassName) && object.spec.ingressClassName == 'traefik'
+        && !has(object.spec.defaultBackend) && has(object.spec.rules) && size(object.spec.rules) > 0
+        && object.spec.rules.all(rule, has(rule.host) && rule.host in params.data && params.data[rule.host] == variables.owner)
+      message: An ingress must use Traefik and its assigned exact hostname from the reviewed registry.
+    - expression: >-
+        has(object.spec.tls) && size(object.spec.tls) > 0
+        && object.spec.tls.all(tls, has(tls.hosts) && size(tls.hosts) > 0
+        && tls.hosts.all(host, host in params.data && params.data[host] == variables.owner))
+      message: TLS hosts must belong to this ingress.
+    - expression: >-
+        has(object.metadata.annotations) &&
+        'traefik.ingress.kubernetes.io/router.entrypoints' in object.metadata.annotations &&
+        object.metadata.annotations['traefik.ingress.kubernetes.io/router.entrypoints'] == 'websecure' &&
+        'traefik.ingress.kubernetes.io/router.tls.certresolver' in object.metadata.annotations &&
+        object.metadata.annotations['traefik.ingress.kubernetes.io/router.tls.certresolver'] in ['staging', 'letsencrypt'] &&
+        'traefik.ingress.kubernetes.io/router.middlewares' in object.metadata.annotations &&
+        object.metadata.annotations['traefik.ingress.kubernetes.io/router.middlewares'] == object.metadata.namespace + '-' + object.metadata.name + '-limits@kubernetescrd'
+      message: Ingress must use the approved HTTPS entrypoint, ACME resolver and per-route limits.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: tenant-ingress-hosts
+spec:
+  policyName: tenant-ingress-hosts
+  validationActions: [Deny]
+  paramRef:
+    name: ingress-host-owners
+    namespace: kube-system
+    parameterNotFoundAction: Deny
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        platform.vhonta.dev/tenant: "true"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: tenant-no-alternate-ingress
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [traefik.io]
+        apiVersions: ['*']
+        operations: [CREATE, UPDATE]
+        resources: [ingressroutes, ingressroutetcps, ingressrouteudps]
+  validations:
+    - expression: 'false'
+      message: Tenant routes must use the approved networking.k8s.io Ingress contract.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: tenant-no-alternate-ingress
+spec:
+  policyName: tenant-no-alternate-ingress
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        platform.vhonta.dev/tenant: "true"

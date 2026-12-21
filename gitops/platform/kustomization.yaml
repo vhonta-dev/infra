@@ -3,3 +3,7 @@ kind: Kustomization
 resources:
   - namespaces/uchiva
   - tenant-service-policy.yaml
+  - namespaces/gitops-smoke
+  - argocd/projects.yaml
+  - ingress
+  - data-services-bootstrap/external-secrets.yaml

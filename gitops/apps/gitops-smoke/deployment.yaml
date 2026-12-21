@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: validation
+spec:
+  # Enable one replica and replace the digest/source placeholders by reviewed
+  # PR after the trusted publication workflow succeeds.
+  replicas: 0
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 180
+  selector:
+    matchLabels:
+      app: gitops-validation
+  template:
+    metadata:
+      labels:
+        app: gitops-validation
+        platform.vhonta.dev/http-ingress: "true"
+      annotations:
+        platform.vhonta.dev/source-revision: "0000000000000000000000000000000000000000"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: validation
+          image: registry.invalid/gitops-smoke/validation@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: {cpu: 50m, memory: 64Mi, ephemeral-storage: 64Mi}
+            limits: {cpu: 100m, memory: 128Mi, ephemeral-storage: 128Mi}
