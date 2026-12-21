@@ -32,7 +32,7 @@ spec:
         'traefik.ingress.kubernetes.io/router.entrypoints' in object.metadata.annotations &&
         object.metadata.annotations['traefik.ingress.kubernetes.io/router.entrypoints'] == 'websecure' &&
         'traefik.ingress.kubernetes.io/router.tls.certresolver' in object.metadata.annotations &&
-        object.metadata.annotations['traefik.ingress.kubernetes.io/router.tls.certresolver'] in ['staging', 'letsencrypt'] &&
+        object.metadata.annotations['traefik.ingress.kubernetes.io/router.tls.certresolver'] == 'letsencrypt' &&
         'traefik.ingress.kubernetes.io/router.middlewares' in object.metadata.annotations &&
         object.metadata.annotations['traefik.ingress.kubernetes.io/router.middlewares'] == object.metadata.namespace + '-' + object.metadata.name + '-limits@kubernetescrd'
       message: Ingress must use the approved HTTPS entrypoint, ACME resolver and per-route limits.
