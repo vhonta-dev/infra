@@ -1,8 +1,10 @@
 locals {
   uchiva_identity_project = "vhonta-uchiva-auth"
+  uchiva_auth_domain      = "auth.uchiva.vhonta.dev"
   uchiva_auth_domains = [
     "uchiva.vhonta.dev",
     "${local.uchiva_identity_project}.firebaseapp.com",
+    local.uchiva_auth_domain,
   ]
 }
 
@@ -30,6 +32,7 @@ resource "google_project_service" "uchiva_identity" {
     "cloudbilling.googleapis.com",
     "cloudresourcemanager.googleapis.com",
     "firebase.googleapis.com",
+    "firebasehosting.googleapis.com",
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
     "identitytoolkit.googleapis.com",
@@ -73,6 +76,39 @@ resource "google_firebase_web_app" "uchiva" {
   project         = google_firebase_project.uchiva.project
   display_name    = "Uchiva Web"
   deletion_policy = "PREVENT"
+  lifecycle { prevent_destroy = true }
+}
+
+# Firebase already provisioned the default site when the project was enrolled.
+# Adopt it for the reserved authentication endpoints without deploying app assets.
+import {
+  to = google_project_service.uchiva_identity["firebasehosting.googleapis.com"]
+  id = "${local.uchiva_identity_project}/firebasehosting.googleapis.com"
+}
+
+import {
+  to = google_firebase_hosting_site.uchiva_auth
+  id = "projects/${local.uchiva_identity_project}/sites/${local.uchiva_identity_project}"
+}
+
+resource "google_firebase_hosting_site" "uchiva_auth" {
+  provider        = google-beta.application_identity
+  project         = google_firebase_project.uchiva.project
+  site_id         = local.uchiva_identity_project
+  deletion_policy = "PREVENT"
+
+  lifecycle { prevent_destroy = true }
+  depends_on = [google_project_service.uchiva_identity]
+}
+
+resource "google_firebase_hosting_custom_domain" "uchiva_auth" {
+  provider              = google-beta.application_identity
+  project               = google_firebase_project.uchiva.project
+  site_id               = google_firebase_hosting_site.uchiva_auth.site_id
+  custom_domain         = local.uchiva_auth_domain
+  wait_dns_verification = false # The owner publishes the required Cloudflare DNS records separately.
+  deletion_policy       = "PREVENT"
+
   lifecycle { prevent_destroy = true }
 }
 
@@ -164,8 +200,8 @@ output "uchiva_identity_contract" {
     issuer             = "https://securetoken.google.com/${google_firebase_project.uchiva.project}"
     audience           = google_firebase_project.uchiva.project
     authorized_domains = local.uchiva_auth_domains
-    auth_domain        = "${google_firebase_project.uchiva.project}.firebaseapp.com"
-    provider_redirect  = "https://${google_firebase_project.uchiva.project}.firebaseapp.com/__/auth/handler"
+    auth_domain        = local.uchiva_auth_domain
+    provider_redirect  = "https://${local.uchiva_auth_domain}/__/auth/handler"
     web_app_id         = google_firebase_web_app.uchiva.app_id
     android_app_id     = google_firebase_android_app.uchiva.app_id
     apple_app_id       = google_firebase_apple_app.uchiva.app_id
@@ -173,4 +209,9 @@ output "uchiva_identity_contract" {
     workload_audience  = local.workload_audience
     impersonation_url  = "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${google_service_account.uchiva_identity_runtime.email}:generateAccessToken"
   }
+}
+
+output "uchiva_auth_domain_dns_updates" {
+  description = "Firebase Hosting DNS records required for the dedicated Uchiva authentication hostname."
+  value       = google_firebase_hosting_custom_domain.uchiva_auth.required_dns_updates
 }
