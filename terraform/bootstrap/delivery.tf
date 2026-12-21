@@ -3,7 +3,6 @@ locals {
   registry_read_permissions = [
     "artifactregistry.locations.get",
     "artifactregistry.locations.list",
-    "artifactregistry.operations.get",
     "artifactregistry.repositories.get",
     "artifactregistry.repositories.list",
     "resourcemanager.projects.get",
