@@ -120,18 +120,21 @@ resource "google_firebase_android_app" "uchiva" {
   deletion_policy = "PREVENT"
 
   # Verified from the debug and sideloaded release APKs and the owner's
-  # classical and post-quantum Play App Signing certificates.
+  # classical and post-quantum Play App Signing certificates. Also include
+  # the verified signer of the APK installed by Google Play.
   sha1_hashes = [
     "23e7d6b84131fa5d321e60764717a95b7ee9ab95",
     "ca01dc30628cb1b464cbc466fed3c387135e9bef",
     "a3eba28d03b4f431bf37c92b1c85f10bfa156c58",
     "9f0f30dcb4330d41d31818c6d7401a5c289bf821",
+    "b3957e74e09b593f6759ac5d784590f684576994",
   ]
   sha256_hashes = [
     "49f884b228650a6beca0948d70178cdb2d237a3bfe1702889968106346c18d0b",
     "2280190d2ae85e57e590131316e4c4d258e49158b45d9cbac612c1dfe7a84031",
     "5cb05dda56238ea83a0eb49e228f553cbf6f05b8d15d8fa947a322a5c0cde49e",
     "0da823df29276cbedd23ba0669bf0493ab9a6f436a7742b2b1f9f5b77a4240b7",
+    "4df3f28c2abf6cd78ea5bde6a5f27dc864e177259764babd232fdc5ef8da86bd",
   ]
 
   lifecycle { prevent_destroy = true }
