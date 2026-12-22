@@ -32,17 +32,25 @@ with (app / "kustomization.yaml").open("a") as f:
     for patch in source["patches"]:
         f.write("- " + json.dumps(patch) + "\n")
 PYTHON
+kubectl kustomize "$root/gitops/apps/uchiva" > "$work/public-app.yaml"
 kubectl kustomize "$app" > "$work/app.yaml"
 kubectl kustomize "$work/gitops/platform" > "$work/platform.yaml"
 kubectl kustomize "$work/gitops/platform/data-services" > "$work/data.yaml"
-ruby -ryaml -rjson - "$work/app.yaml" "$work/platform.yaml" "$work/data.yaml" <<'RUBY'
-resources = ARGV.flat_map { |path| File.read(path).split(/^---\s*$/).map { |doc| YAML.safe_load(doc, aliases: false) }.compact }
+ruby -ryaml -rjson - "$work/app.yaml" "$work/platform.yaml" "$work/data.yaml" "$work/public-app.yaml" <<'RUBY'
+read = ->(path) { File.read(path).split(/^---\s*$/).map { |doc| YAML.safe_load(doc, aliases: false) }.compact }
+public_app = read.call(ARGV.pop)
+resources = ARGV.flat_map { |path| read.call(path) }
 get = ->(kind, name, namespace = 'uchiva') { resources.find { |r| r['kind'] == kind && r['metadata']['name'] == name && r['metadata']['namespace'] == namespace } || abort("Missing #{kind}/#{name}") }
 app = get.call('Deployment', 'uchiva')['spec']
 proxy = get.call('Deployment', 'push-proxy')['spec']
-[app, proxy].each do |deployment|
-  abort 'Unreviewed release enabled' unless deployment['replicas'] == 0 && deployment['strategy']['type'] == 'Recreate'
-  abort 'Runtime image pin changed' unless deployment['template']['spec']['containers'][0]['image'] == 'europe-central2-docker.pkg.dev/dummy-project/uchiva/uchiva@sha256:' + '0' * 64
+{'uchiva' => app, 'push-proxy' => proxy}.each do |name, deployment|
+  source = public_app.find { |r| r['kind'] == 'Deployment' && r['metadata']['name'] == name }.fetch('spec')
+  abort 'Replica or strategy changed' unless deployment['replicas'] == source['replicas'] && [0, 1].include?(deployment['replicas']) && deployment['strategy']['type'] == 'Recreate'
+  source_template = source.fetch('template')
+  rendered_template = deployment.fetch('template')
+  expected_image = source_template['spec']['containers'][0]['image'].sub('registry.invalid/uchiva/', 'europe-central2-docker.pkg.dev/dummy-project/uchiva/')
+  abort 'Runtime image pin changed' unless rendered_template['spec']['containers'][0]['image'] == expected_image
+  abort 'Source revision changed' unless rendered_template['metadata']['annotations']['platform.vhonta.dev/source-revision'] == source_template['metadata']['annotations']['platform.vhonta.dev/source-revision']
 end
 pod = app['template']['spec']
 asserted = pod['volumes'].find { |v| v['name'] == 'workload-token' }['projected']['sources'][0]['serviceAccountToken']['audience']
@@ -66,7 +74,7 @@ quota = get.call('ResourceQuota', 'application-capacity')['spec']['hard']
 {'cpu' => 'm', 'memory' => 'Mi'}.each_key do |resource|
   abort 'Uchiva resource quota exceeded' unless requests.sum { |r| r[resource].to_i } <= quota['requests.' + resource].to_i && limits.sum { |r| r[resource].to_i } <= quota['limits.' + resource].to_i
 end
-puts 'Uchiva private rendering, projected identity, disabled release, isolated proxy and resource budget passed.'
+puts 'Uchiva private rendering, projected identity, reviewed release, isolated proxy and resource budget passed.'
 RUBY
 # A wrong identity project must fail before rendering any private configuration.
 sed 's/vhonta-uchiva-auth/other-project/g' "$work/identity.json" > "$work/identity-wrong.json"
@@ -84,7 +92,7 @@ invalid="$work/invalid/gitops/apps/uchiva"
 for mode in namespace tls replicas release; do
   cp "$root/gitops/apps/uchiva/"*.yaml "$invalid/"
   python3 - "$invalid" "$mode" <<'PYTHON'
-import sys
+import re, sys
 from pathlib import Path
 app = Path(sys.argv[1])
 mode = sys.argv[2]
@@ -96,10 +104,14 @@ elif mode == 'tls':
     p.write_text(p.read_text().replace('certresolver: letsencrypt', 'certresolver: staging'))
 elif mode == 'replicas':
     p = app / 'deployment.yaml'
-    p.write_text(p.read_text().replace('replicas: 0', 'replicas: 2'))
+    text, count = re.subn(r'(?m)^(  replicas: )\d+$', r'\g<1>2', p.read_text())
+    assert count == 1
+    p.write_text(text)
 else:
     p = app / 'deployment.yaml'
-    p.write_text(p.read_text().replace('0'*64, 'a'*64))
+    text, count = re.subn(r'sha256:([a-f0-9]{64})', lambda m: 'sha256:' + ('b' if m[1] == 'a'*64 else 'a')*64, p.read_text())
+    assert count == 1
+    p.write_text(text)
 PYTHON
   if ruby "$root/scripts/gitops/validate.rb" "$work/invalid" >/dev/null 2>&1; then
     echo "Invalid Uchiva $mode configuration unexpectedly accepted" >&2
