@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { mkdtemp, rm, symlink } from 'node:fs/promises';
 import { createServer, createConnection } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { createProxy, resolveDestination } from '../../gitops/apps/uchiva/push-proxy.mjs';
 
@@ -75,5 +81,38 @@ test('CONNECT transports bytes to the pinned address, rejects foreign hosts, and
     assert.equal((await returned)[0].toString(), 'synthetic encrypted bytes');
   } finally {
     for (const socket of sockets) socket.destroy();
+  }
+});
+
+
+test('The proxy starts through a ConfigMap-style symlink', { timeout: 10_000 }, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'uchiva-proxy-'));
+  const entrypoint = join(directory, 'push-proxy.mjs');
+  const source = fileURLToPath(new URL('../../gitops/apps/uchiva/push-proxy.mjs', import.meta.url));
+  await symlink(source, entrypoint);
+  const child = spawn(process.execPath, ['--max-old-space-size=32', entrypoint], {
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+  const exited = once(child, 'exit');
+  try {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      assert.equal(child.exitCode, null, 'Proxy process exited before starting');
+      try {
+        const response = await fetch('http://127.0.0.1:3128/healthz', { signal: AbortSignal.timeout(100) });
+        await response.body?.cancel();
+        if (response.status === 200) {
+          assert.equal(child.exitCode, null);
+          return;
+        }
+      } catch (error) {
+        if (!(error instanceof TypeError) && error.name !== 'TimeoutError') throw error;
+      }
+      await delay(50);
+    }
+    assert.fail('Proxy health endpoint did not become ready');
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill();
+    await exited;
+    await rm(directory, { recursive: true, force: true });
   }
 });

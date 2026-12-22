@@ -1,4 +1,5 @@
 import { Resolver } from 'node:dns/promises';
+import { realpathSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { BlockList, connect as connectSocket, isIPv4 } from 'node:net';
 import { pathToFileURL } from 'node:url';
@@ -91,6 +92,6 @@ export function createProxy({ resolve = hostname => resolver.resolve4(hostname),
   return proxy;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   createProxy().listen(3128, '0.0.0.0');
 }
