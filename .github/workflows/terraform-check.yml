@@ -41,6 +41,7 @@ jobs:
           for script in scripts/gitops/*.sh; do bash -n "$script"; done
           python3 -m py_compile scripts/gitops/render-application.py scripts/gitops/smoke-image/server.py
           bash scripts/tests/gitops-policy-test.sh
+          bash scripts/tests/uchiva-onboarding-test.sh
           helm template argocd argo-cd --repo https://argoproj.github.io/argo-helm --version 10.20.12 -n argocd -f gitops/platform/argocd/values.yaml >/dev/null
           ruby -ryaml -e 'puts YAML.safe_load(File.read(ARGV[0]).split(/^---$/)[0])["spec"]["valuesContent"]' gitops/platform/ingress/traefik.yaml > "$RUNNER_TEMP/traefik-values.yaml"
           helm template traefik traefik --repo https://traefik.github.io/charts --version 40.1.0 -n kube-system -f "$RUNNER_TEMP/traefik-values.yaml" >/dev/null

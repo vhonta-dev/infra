@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: push-proxy
+spec:
+  replicas: 0
+  strategy:
+    type: Recreate
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: uchiva-push-proxy
+  template:
+    metadata:
+      labels:
+        app: uchiva-push-proxy
+        platform.vhonta.dev/push-egress: "true"
+      annotations:
+        platform.vhonta.dev/source-revision: "0000000000000000000000000000000000000000"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: proxy
+          # Reuse the reviewed application image's Node runtime without any
+          # application credentials or workload token mounted in this pod.
+          image: registry.invalid/uchiva/uchiva@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          imagePullPolicy: Always
+          command: [node, --max-old-space-size=32, /opt/push-proxy/push-proxy.mjs]
+          ports:
+            - containerPort: 3128
+          readinessProbe:
+            httpGet: {path: /healthz, port: 3128}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: 3128}
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: {cpu: 40m, memory: 48Mi, ephemeral-storage: 64Mi}
+            limits: {cpu: 100m, memory: 96Mi, ephemeral-storage: 128Mi}
+          volumeMounts:
+            - {name: code, mountPath: /opt/push-proxy, readOnly: true}
+      volumes:
+        - name: code
+          configMap:
+            name: push-proxy-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: push-proxy
+spec:
+  type: ClusterIP
+  selector:
+    app: uchiva-push-proxy
+  ports:
+    - port: 3128
+      targetPort: 3128

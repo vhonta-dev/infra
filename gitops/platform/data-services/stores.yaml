@@ -33,6 +33,29 @@ spec:
       key: uchiva-runtime-db-password
 ---
 apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: uchiva-runtime-app
+  namespace: uchiva
+spec:
+  refreshInterval: 5m
+  secretStoreRef:
+    kind: SecretStore
+    name: runtime
+  target:
+    name: uchiva-runtime-app
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: uchiva-session-signing
+    - extract:
+        key: uchiva-vapid-key-pair
+  data:
+    - secretKey: APPLICATION_SESSION_RECOVERY_KEY
+      remoteRef:
+        key: uchiva-session-recovery
+---
+apiVersion: external-secrets.io/v1
 kind: SecretStore
 metadata:
   name: migration

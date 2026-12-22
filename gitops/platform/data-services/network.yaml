@@ -4,7 +4,10 @@ metadata:
   name: approved-data-services
   namespace: uchiva
 spec:
-  podSelector: {}
+  podSelector:
+    matchExpressions:
+      - key: platform.vhonta.dev/push-egress
+        operator: DoesNotExist
   policyTypes: [Egress]
   egress:
     - to:

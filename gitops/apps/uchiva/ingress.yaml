@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: uchiva
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
+    traefik.ingress.kubernetes.io/router.middlewares: uchiva-uchiva-limits@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [uchiva.vhonta.dev]
+  rules:
+    - host: uchiva.vhonta.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: uchiva
+                port:
+                  number: 8080

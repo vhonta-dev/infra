@@ -5,6 +5,7 @@ resources:
   - traefik.yaml
   - host-admission.yaml
   - validation-middleware.yaml
+  - uchiva-middleware.yaml
 configMapGenerator:
   - name: ingress-host-owners
     namespace: kube-system
