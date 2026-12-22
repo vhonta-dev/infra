@@ -6,7 +6,7 @@ metadata:
 spec:
   # Activate only with a reviewed image digest, source revision and verified
   # private configuration. Recreate preserves the five-connection DB budget.
-  replicas: 0
+  replicas: 1
   strategy:
     type: Recreate
   revisionHistoryLimit: 2
