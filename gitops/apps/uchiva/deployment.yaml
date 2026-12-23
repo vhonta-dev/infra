@@ -20,7 +20,7 @@ spec:
         app: uchiva
         platform.vhonta.dev/http-ingress: "true"
       annotations:
-        platform.vhonta.dev/source-revision: "9a62e9e2b887e607e14fb659acadf47c37efc426"
+        platform.vhonta.dev/source-revision: "2b21c82c9c65a31c604ade8a08956419c1f716e9"
     spec:
       serviceAccountName: runtime
       automountServiceAccountToken: false
@@ -33,7 +33,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: uchiva
-          image: registry.invalid/uchiva/uchiva@sha256:d444130599a5393ad62880c9638451226f3d0bad1c53b300485adefef3d8a817
+          image: registry.invalid/uchiva/uchiva@sha256:56d79d7be7604adb2db90fb8a7c2f8b8215997565762919305f9a162520cb5dd
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
