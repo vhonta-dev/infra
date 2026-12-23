@@ -1,0 +1,137 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: wireguard-admin-health
+rules:
+  - apiGroups: [""]
+    resources: [nodes, namespaces]
+    verbs: [get, list, watch]
+  - apiGroups: [metrics.k8s.io]
+    resources: [nodes]
+    verbs: [get, list]
+  - nonResourceURLs: [/healthz, /livez, /readyz]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: vitalii-honta-wireguard-health
+subjects:
+  - kind: User
+    name: vitalii-honta-diagnostics
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: wireguard-admin-health
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: wireguard-admin-workload-diagnostics
+rules:
+  - apiGroups: [""]
+    resources: [pods, services, endpoints, events]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, daemonsets, statefulsets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch]
+  - apiGroups: [events.k8s.io]
+    resources: [events]
+    verbs: [get, list, watch]
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [get, list, watch]
+  - apiGroups: [metrics.k8s.io]
+    resources: [pods]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vitalii-honta-wireguard-diagnostics
+  namespace: kube-system
+subjects:
+  - kind: User
+    name: vitalii-honta-diagnostics
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: wireguard-admin-workload-diagnostics
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vitalii-honta-wireguard-diagnostics
+  namespace: argocd
+subjects:
+  - kind: User
+    name: vitalii-honta-diagnostics
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: wireguard-admin-workload-diagnostics
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vitalii-honta-wireguard-diagnostics
+  namespace: external-secrets
+subjects:
+  - kind: User
+    name: vitalii-honta-diagnostics
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: wireguard-admin-workload-diagnostics
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vitalii-honta-wireguard-diagnostics
+  namespace: uchiva
+subjects:
+  - kind: User
+    name: vitalii-honta-diagnostics
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: wireguard-admin-workload-diagnostics
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vitalii-honta-wireguard-diagnostics
+  namespace: uchiva-operations
+subjects:
+  - kind: User
+    name: vitalii-honta-diagnostics
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: wireguard-admin-workload-diagnostics
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vitalii-honta-wireguard-diagnostics
+  namespace: gitops-smoke
+subjects:
+  - kind: User
+    name: vitalii-honta-diagnostics
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: wireguard-admin-workload-diagnostics
+  apiGroup: rbac.authorization.k8s.io

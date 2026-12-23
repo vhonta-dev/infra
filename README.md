@@ -74,3 +74,5 @@ The [shared data services runbook](docs/shared-data-services-runbook.md) describ
 The [GitOps delivery runbook](docs/gitops-delivery-runbook.md) covers regional registries, private Argo CD bootstrap, digest review, the delegated HTTPS validation route and recovery exercises.
 
 The [application identity runbook](docs/application-identity-runbook.md) covers Uchiva's dedicated Firebase project, approved client and provider configuration, scoped workload access and migration verification.
+
+The [WireGuard administrative access runbook](docs/wireguard-admin-runbook.md) covers the single-laptop split tunnel, isolated administrative endpoints and IAP recovery.

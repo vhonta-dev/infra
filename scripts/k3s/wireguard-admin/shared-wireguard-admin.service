@@ -1,0 +1,16 @@
+[Unit]
+Description=Single-peer WireGuard administrative tunnel
+Wants=network-online.target
+BindsTo=shared-wireguard-admin-firewall.service
+After=network-online.target shared-wireguard-admin-firewall.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Reconcile the table even when the firewall unit is already active.
+ExecStartPre=/usr/sbin/nft -f /etc/wireguard/admin-firewall.nft
+ExecStart=/usr/bin/wg-quick up wg-admin
+ExecStop=/usr/bin/wg-quick down wg-admin
+
+[Install]
+WantedBy=multi-user.target
