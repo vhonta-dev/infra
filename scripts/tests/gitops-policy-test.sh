@@ -63,3 +63,91 @@ for store in stores:
     assert values[prefix + "serviceAccountRef/audiences"] == [audience]
 PYTHON
 echo 'All private SecretStores request the approved workload token audience.'
+
+# Bounded, restricted, digest-pinned CronJobs are accepted, while unsafe or
+# diverging CronJob manifests are rejected before merge.
+cp -R "$root/gitops" "$work/cron-valid-gitops"
+mkdir -p "$work/cron-valid"
+mv "$work/cron-valid-gitops" "$work/cron-valid/gitops"
+uchiva_rev=$(ruby -ryaml -e 'puts YAML.safe_load(File.read(ARGV[0]))["spec"]["template"]["metadata"]["annotations"]["platform.vhonta.dev/source-revision"]' "$root/gitops/apps/uchiva/deployment.yaml")
+uchiva_img=$(ruby -ryaml -e 'puts YAML.safe_load(File.read(ARGV[0]))["spec"]["template"]["spec"]["containers"][0]["image"]' "$root/gitops/apps/uchiva/deployment.yaml")
+cat > "$work/cron-valid/gitops/apps/uchiva/housekeeping-cronjob.yaml" <<YAML
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: uchiva-housekeeping
+  namespace: uchiva
+spec:
+  schedule: "30 4 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 600
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          annotations:
+            platform.vhonta.dev/source-revision: "$uchiva_rev"
+        spec:
+          serviceAccountName: runtime
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: housekeeping
+              image: $uchiva_img
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 64Mi}
+                limits: {cpu: 250m, memory: 256Mi, ephemeral-storage: 128Mi}
+YAML
+python3 - "$work/cron-valid/gitops/apps/uchiva/kustomization.yaml" <<'PY'
+import sys
+from pathlib import Path
+k = Path(sys.argv[1])
+t = k.read_text()
+if 'housekeeping-cronjob.yaml' not in t:
+    assert '  - ingress.yaml\n' in t
+    k.write_text(t.replace('  - ingress.yaml\n', '  - ingress.yaml\n  - housekeeping-cronjob.yaml\n', 1))
+PY
+cp "$work/cron-valid/gitops/apps/uchiva/housekeeping-cronjob.yaml" "$work/cron-base.yaml"
+ruby "$root/scripts/gitops/validate.rb" "$work/cron-valid" >/dev/null
+for mode in concurrency ttl digest revision resources security; do
+  cp "$work/cron-base.yaml" "$work/cron-valid/gitops/apps/uchiva/housekeeping-cronjob.yaml"
+  python3 - "$work/cron-valid/gitops/apps/uchiva/housekeeping-cronjob.yaml" "$mode" <<'PYTHON'
+import re, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+mode = sys.argv[2]
+text = p.read_text()
+if mode == 'concurrency':
+    text = text.replace('concurrencyPolicy: Forbid', 'concurrencyPolicy: Allow')
+elif mode == 'ttl':
+    text = text.replace('ttlSecondsAfterFinished: 3600', 'ttlSecondsAfterFinished: 0')
+elif mode == 'digest':
+    text = re.sub(r'@sha256:[0-9a-f]{64}', ':latest', text)
+elif mode == 'revision':
+    text = re.sub(r'source-revision: "[0-9a-f]{40}"', 'source-revision: "' + 'f'*40 + '"', text)
+elif mode == 'resources':
+    text = text.replace('ephemeral-storage: 128Mi', 'foo: 1')
+elif mode == 'security':
+    text = text.replace('runAsNonRoot: true', 'runAsNonRoot: false')
+p.write_text(text)
+PYTHON
+  if ruby "$root/scripts/gitops/validate.rb" "$work/cron-valid" >/dev/null 2>&1; then
+    echo "Invalid CronJob ($mode) unexpectedly accepted" >&2
+    exit 1
+  fi
+done
+echo 'CronJob validation policy passed.'

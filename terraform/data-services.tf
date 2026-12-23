@@ -64,6 +64,26 @@ resource "google_sql_database_instance" "shared" {
       name  = "max_connections"
       value = tostring(local.database_max_connections)
     }
+
+    database_flags {
+      name  = "random_page_cost"
+      value = "1.1"
+    }
+
+    database_flags {
+      name  = "effective_io_concurrency"
+      value = "200"
+    }
+
+    database_flags {
+      name  = "log_min_duration_statement"
+      value = "250"
+    }
+
+    database_flags {
+      name  = "log_lock_waits"
+      value = "on"
+    }
   }
 
   lifecycle {

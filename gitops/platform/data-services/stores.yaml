@@ -20,7 +20,7 @@ metadata:
   name: runtime-db
   namespace: uchiva
 spec:
-  refreshInterval: 5m
+  refreshInterval: 1h
   secretStoreRef:
     kind: SecretStore
     name: runtime
@@ -38,7 +38,7 @@ metadata:
   name: uchiva-runtime-app
   namespace: uchiva
 spec:
-  refreshInterval: 5m
+  refreshInterval: 1h
   secretStoreRef:
     kind: SecretStore
     name: runtime
@@ -76,7 +76,7 @@ metadata:
   name: migration-db
   namespace: uchiva-operations
 spec:
-  refreshInterval: 5m
+  refreshInterval: 1h
   secretStoreRef:
     kind: SecretStore
     name: migration
@@ -109,7 +109,7 @@ metadata:
   name: backup-db
   namespace: uchiva-operations
 spec:
-  refreshInterval: 5m
+  refreshInterval: 1h
   secretStoreRef:
     kind: SecretStore
     name: backup

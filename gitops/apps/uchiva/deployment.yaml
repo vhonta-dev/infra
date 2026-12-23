@@ -5,7 +5,7 @@ metadata:
   name: uchiva
 spec:
   # Activate only with a reviewed image digest, source revision and verified
-  # private configuration. Recreate preserves the five-connection DB budget.
+  # private configuration. Recreate preserves the runtime DB connection budget.
   replicas: 1
   strategy:
     type: Recreate
@@ -24,6 +24,7 @@ spec:
     spec:
       serviceAccountName: runtime
       automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -98,11 +99,16 @@ spec:
             failureThreshold: 12
           readinessProbe:
             httpGet: {path: /api/db/health, port: 8080}
-            periodSeconds: 5
+            periodSeconds: 15
             timeoutSeconds: 4
+            failureThreshold: 3
           livenessProbe:
             httpGet: {path: /api/health, port: 8080}
             periodSeconds: 10
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "3"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
