@@ -120,14 +120,18 @@ PYTHON
 done
 revision=$(printf 'a%.0s' {1..40})
 digest="sha256:$(printf 'b%.0s' {1..64})"
-for mode in migrate import receipts; do
+for mode in migrate receipts; do
   python3 "$root/scripts/gitops/render-uchiva-operation.py" "$work/delivery.json" "$mode" "$revision" "$digest" > "$work/job-$mode.json"
 done
+if python3 "$root/scripts/gitops/render-uchiva-operation.py" "$work/delivery.json" import "$revision" "$digest" >/dev/null 2>&1; then
+  echo 'Retired Uchiva import operation unexpectedly accepted' >&2
+  exit 1
+fi
 python3 - "$work" <<'PYTHON'
 import json, sys
 from pathlib import Path
 root = Path(sys.argv[1])
-for mode in ('migrate', 'import', 'receipts'):
+for mode in ('migrate', 'receipts'):
     job = json.loads((root / f'job-{mode}.json').read_text())
     pod = job['spec']['template']['spec']
     container = pod['containers'][0]

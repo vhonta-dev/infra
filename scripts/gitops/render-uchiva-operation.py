@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render a reviewed, one-off Uchiva schema or snapshot import job."""
+"""Render a reviewed, one-off Uchiva schema migration or receipt reconciliation job."""
 
 import argparse
 import json
@@ -10,7 +10,7 @@ import re
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("contract", type=Path, help="private platform delivery_contract")
-    parser.add_argument("mode", choices=["migrate", "import", "receipts"])
+    parser.add_argument("mode", choices=["migrate", "receipts"])
     parser.add_argument("revision", help="reviewed 40-character application source SHA")
     parser.add_argument("digest", help="reviewed published image sha256 digest")
     args = parser.parse_args()
@@ -23,8 +23,6 @@ def main():
     # into the ephemeral volume, then atomically renames the completion marker.
     if args.mode == "migrate":
         command = ["node", "apps/backend/dist/infrastructure/database/migrate.js"]
-    elif args.mode == "import":
-        command = ["sh", "-ec", "until [ -f /transfer/snapshot.json ]; do sleep 2; done; exec node deploy/migration-data.mjs import /transfer/snapshot.json"]
     else:
         command = ["sh", "-ec", "until [ -f /transfer/receipts-ready ]; do sleep 2; done; exec node apps/backend/dist/account-deletion/reconcile-receipts.js /transfer/receipts"]
     env = [{"name": key, "valueFrom": {"configMapKeyRef": {"name": "data-contract", "key": key}}}
