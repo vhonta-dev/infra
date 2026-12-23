@@ -1,6 +1,6 @@
 # Uchiva Kubernetes onboarding
 
-The shared [onboard-uchiva](https://github.com/vhonta-dev/specs/tree/main/openspec/changes/onboard-uchiva) change coordinates the existing [Uchiva migration](https://github.com/vhonta-dev/uchiva/tree/main/openspec/changes/migrate-to-gcp). The infrastructure PR prepares a disabled runtime and push proxy. The reviewed publishing workflow must first produce an immutable image, the client migration must pass verification, and the private configuration must be enrolled. Keep the existing Cloudflare production route authoritative throughout rehearsal.
+The shared [onboard-uchiva](https://github.com/vhonta-dev/specs/tree/main/openspec/changes/onboard-uchiva) change coordinated the archived [Uchiva migration](https://github.com/vhonta-dev/uchiva/tree/main/openspec/changes/archive/2026-12-23-migrate-to-gcp). The infrastructure PR prepares a disabled runtime and push proxy. The reviewed publishing workflow must first produce an immutable image, the client migration must pass verification, and the private configuration must be enrolled. Keep the existing Cloudflare production route authoritative throughout rehearsal.
 
 ## Review and enroll publishing
 
@@ -81,16 +81,7 @@ kubectl create -f migration-job.local.json
 kubectl -n uchiva-operations wait --for=condition=complete --timeout=10m "job/uchiva-migrate-${SOURCE_REVISION:0:12}"
 ```
 
-For import, follow Uchiva's [migration runbook](https://github.com/vhonta-dev/uchiva/blob/main/GCP-MIGRATION.md) to produce the protected snapshot. Render the `import` job, create it using the private operator context, wait until its pod is running and stream the mode-0600 snapshot through private `kubectl exec`. The job waits for the atomic rename before beginning; the application remains stopped. Verify the job's completion and private count/digest evidence, never print the snapshot.
-
-```sh
-python3 scripts/gitops/render-uchiva-operation.py delivery.local.json import "$SOURCE_REVISION" "$IMAGE_DIGEST" > import-job.local.json
-kubectl create -f import-job.local.json
-job="uchiva-import-${SOURCE_REVISION:0:12}"
-kubectl -n uchiva-operations wait --for=condition=ready --timeout=2m "pod" -l "job-name=$job"
-kubectl -n uchiva-operations exec -i "job/$job" -- sh -ec 'umask 077; cat > /transfer/snapshot.json.part && mv /transfer/snapshot.json.part /transfer/snapshot.json' < /path/to/protected/snapshot.json
-kubectl -n uchiva-operations wait --for=condition=complete --timeout=30m "job/$job"
-```
+The one-time Cloudflare D1/R2 import operation (`import`) was retired after the completed GCP cutover (`vhonta-dev/uchiva#162`).
 
 For receipt reconciliation on an isolated database restore, use the same renderer with `receipts`. Create `/transfer/receipts` with mode 0700 in the running job, stream only the verified private journal JSON files with mode 0600, then atomically create `/transfer/receipts-ready`. The reconciler checks exact restored identities and queues matching deletions. The operator verifies all jobs and reconciled data before allowing restored traffic. Stop on any conflict or failed integrity check and inspect only authorized private diagnostics. Job TTL and ephemeral volume cleanup remove staged data. Remove temporary transfer access afterward; resume exports and record the recovery and rollback checks.
 
