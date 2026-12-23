@@ -12,7 +12,7 @@ spec:
   # scripts/data-services/provision.sh uchiva for CONNECTION LIMIT 7.
   schedule: "30 4 * * *"
   timeZone: Etc/UTC
-  suspend: true
+  suspend: false
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 3600
   successfulJobsHistoryLimit: 2
@@ -27,7 +27,7 @@ spec:
           labels:
             app: uchiva-housekeeping
           annotations:
-            platform.vhonta.dev/source-revision: "7d1bf063b7e721f5fee788d77c2534cae5e1d1c2"
+            platform.vhonta.dev/source-revision: "9a62e9e2b887e607e14fb659acadf47c37efc426"
         spec:
           serviceAccountName: runtime
           automountServiceAccountToken: false
@@ -40,7 +40,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: housekeeping
-              image: registry.invalid/uchiva/uchiva@sha256:017ca6dc748b4441bd1f38a4af54d2a2650b0d8591f66c9b52b9987614cd523a
+              image: registry.invalid/uchiva/uchiva@sha256:d444130599a5393ad62880c9638451226f3d0bad1c53b300485adefef3d8a817
               imagePullPolicy: Always
               command: ["node", "apps/backend/dist/account-deletion/run-housekeeping.js"]
               env:
