@@ -123,10 +123,14 @@ fi
 cat "$work/bootstrap-access.log"
 grep -Eiq '403|permission.denied|does not have storage.objects.get' "$work/bootstrap-access.log"
 
+# Both deployment identities already have access to the private platform
+# managed folder. Keep enrollment values in GCS rather than GitHub.
+gcloud storage cp "gs://$TF_STATE_BUCKET/platform/private-dns.tfvars.json" "$work/private-dns.tfvars.json" --quiet
+jq -e '.private_dns | type == "object"' "$work/private-dns.tfvars.json" >/dev/null
 terraform -chdir=terraform init -input=false -no-color -lockfile=readonly \
   -backend-config="bucket=$TF_STATE_BUCKET"
 if [[ "$stage" == plan ]]; then
-  terraform -chdir=terraform plan -input=false -no-color -lock-timeout=5m -out="$work/platform.tfplan"
+  terraform -chdir=terraform plan -input=false -no-color -lock-timeout=5m -var-file="$work/private-dns.tfvars.json" -out="$work/platform.tfplan"
   terraform -chdir=terraform show -no-color "$work/platform.tfplan" >"$work/review.txt"
   terraform -chdir=terraform show -json "$work/platform.tfplan" >"$work/plan.json"
   # Count only known resource actions. Unknown actions fail closed.
@@ -153,8 +157,12 @@ else
   [[ "$planned_at" =~ ^[0-9]+$ ]]
   now=$(date -u +%s)
   (( now >= planned_at && now - planned_at < 604800 ))
+  # Ensure the protected enrollment used for the post-apply check is identical
+  # to the reviewed saved plan before making any changes to the platform.
+  terraform -chdir=terraform show -json "$work/platform.tfplan" >"$work/plan.json"
+  jq -e --slurpfile enrollment "$work/private-dns.tfvars.json" '.variables.private_dns.value == $enrollment[0].private_dns' "$work/plan.json" >/dev/null
   terraform -chdir=terraform apply -input=false -no-color -lock-timeout=5m "$work/platform.tfplan"
   # Verify the result against the same source revision while still serialized.
-  terraform -chdir=terraform plan -input=false -no-color -lock-timeout=5m -detailed-exitcode
+  terraform -chdir=terraform plan -input=false -no-color -lock-timeout=5m -var-file="$work/private-dns.tfvars.json" -detailed-exitcode
 fi
 status=succeeded

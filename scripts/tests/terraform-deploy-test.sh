@@ -18,16 +18,22 @@ case "$1" in
     ;;
   plan)
     printf 'synthetic-private-state-value\n' >&2
+    found_enrollment=false
     for argument in "$@"; do
       if [[ "$argument" == -out=* ]]; then
         printf 'synthetic-private-saved-plan\n' >"${argument#-out=}"
       fi
+      if [[ "$argument" == -var-file=* ]]; then
+        cmp "${argument#-var-file=}" "$PRIVATE_INPUT"
+        found_enrollment=true
+      fi
     done
+    [[ "$found_enrollment" == true ]]
     if [[ "$MODE" == plan-failure ]]; then exit 7; fi
     ;;
   show)
     if [[ "$2" == -json ]]; then
-      printf '{"resource_changes":[{"change":{"actions":["create"]},"name":"synthetic-resource-name"},{"change":{"actions":["update"]}},{"change":{"actions":["delete","create"]}}]}\n'
+      jq -n --slurpfile enrollment "$PRIVATE_INPUT" '{variables: {private_dns: {value: $enrollment[0].private_dns}}, resource_changes: [{change:{actions:["create"]},name:"synthetic-resource-name"},{change:{actions:["update"]}},{change:{actions:["delete","create"]}}]}'
     else
       printf 'synthetic-private-review\n'
     fi
@@ -63,7 +69,14 @@ fi
 printf 'synthetic-storage-operation\n' >&2
 source=$3
 destination=$4
-if [[ "$source" == gs://* ]]; then
+if [[ "$source" == "gs://$TF_STATE_BUCKET/platform/private-dns.tfvars.json" ]]; then
+  if [[ "$MODE" == missing-private-dns ]]; then exit 9; fi
+  if [[ "$MODE" == mismatched-private-dns ]]; then
+    jq '.private_dns.records["record-1"].address = "192.0.2.43"' "$PRIVATE_INPUT" >"$destination"
+  else
+    cp "$PRIVATE_INPUT" "$destination"
+  fi
+elif [[ "$source" == gs://* ]]; then
   cp "$PRIVATE_STORE/${source##*/}" "$destination"
 else
   # gcloud storage cp to a named destination requires object-list permission,
@@ -125,6 +138,8 @@ export PATH="$fixture/bin:$PATH" PRIVATE_STORE="$fixture/private"
 export GCP_PROJECT_ID=synthetic-private-project TF_STATE_BUCKET=synthetic-private-state-bucket
 export TF_DIAGNOSTICS_BUCKET=synthetic-private-diagnostics-bucket
 export GCP_WORKLOAD_IDENTITY_PROVIDER=synthetic-private-provider GCP_SERVICE_ACCOUNT=synthetic-private-account
+export PRIVATE_INPUT="$fixture/private-dns.tfvars.json"
+printf '%s\n' '{"private_dns":{"zone":"private.example.invalid.","records":{"record-1":{"name":"service.private.example.invalid.","address":"192.0.2.42"}}}}' >"$PRIVATE_INPUT"
 export ACTIONS_ID_TOKEN_REQUEST_URL='https://example.invalid/oidc?api-version=2.0' ACTIONS_ID_TOKEN_REQUEST_TOKEN=synthetic-request-token
 export GITHUB_RUN_ID=123456 GITHUB_RUN_ATTEMPT=1 GITHUB_SHA=0123456789012345678901234567890123456789
 export RUNNER_TEMP="$fixture/runner"
@@ -149,7 +164,7 @@ check_run() {
     grep -Fx 'Status: failed' "$fixture/$mode-public" >/dev/null
   fi
   grep -Fx 'Run: 123456/1' "$fixture/$mode-public" >/dev/null
-  if grep -E 'synthetic-|https://|gs://|terraform\.tfplan' "$fixture/$mode-public" "$GITHUB_STEP_SUMMARY"; then
+  if grep -E 'synthetic-|https://|gs://|terraform\.tfplan|private\.example\.invalid|192\.0\.2\.' "$fixture/$mode-public" "$GITHUB_STEP_SUMMARY"; then
     echo 'Private data escaped the public output boundary' >&2
     exit 1
   fi
@@ -170,11 +185,17 @@ grep -F 'synthetic-private-review' "$PRIVATE_STORE/review.txt" >/dev/null
 check_run apply-success apply success
 grep -F 'synthetic-private-apply-output' "$PRIVATE_STORE/apply-diagnostics.log" >/dev/null
 check_run apply-failure apply failure
+check_run mismatched-private-dns apply failure
+if grep -F 'synthetic-private-apply-output' "$PRIVATE_STORE/apply-diagnostics.log"; then
+  echo 'Applied a plan with mismatched private DNS enrollment' >&2
+  exit 1
+fi
 check_run plan-failure plan failure
 grep -F 'synthetic-private-state-value' "$PRIVATE_STORE/plan-diagnostics.log" >/dev/null
 check_run upload-failure plan failure
 check_run auth-failure plan failure
 check_run unexpected-privileged-access plan failure
+check_run missing-private-dns plan failure
 for mode in denied unexpected-exchange exchange-error; do
   export MODE="$mode"
   actual=0

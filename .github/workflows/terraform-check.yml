@@ -26,6 +26,9 @@ jobs:
       - run: terraform -chdir=${{ matrix.root }} fmt -check
       - run: terraform -chdir=${{ matrix.root }} init -backend=false -input=false -lockfile=readonly
       - run: terraform -chdir=${{ matrix.root }} validate
+      - name: Test private DNS with synthetic inputs
+        if: matrix.root == 'terraform'
+        run: terraform -chdir=terraform test -no-color
       - name: Test deployment output boundary
         if: matrix.root == 'terraform'
         run: bash scripts/tests/terraform-deploy-test.sh

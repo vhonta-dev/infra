@@ -49,6 +49,8 @@ The platform backend places state under the `platform` prefix. The maintainer-ru
 
 The code is public. Store keys and runtime secrets in Google Secret Manager or the appropriate credential store, and keep Terraform state, saved plans, sensitive variables and generated credentials out of Git.
 
+For local platform plans, supply the approved private DNS enrollment via a protected, gitignored Terraform variable file. Follow [the administrative confidentiality guidance](AGENTS.md) when working on shared specifications or implementation reviews.
+
 ## GitHub Actions and Argo CD
 
 Terraform will provision Google Cloud resources from GitHub Actions. Argo CD will reconcile Kubernetes manifests after the cluster is available.
@@ -56,6 +58,8 @@ Terraform will provision Google Cloud resources from GitHub Actions. Argo CD wil
 The initial pull request workflow validates both roots without cloud or state credentials. The manually dispatched platform deployment uses GitHub OIDC and Google Workload Identity Federation, with distinct plan and apply identities bound to the `main` branch and deployment workflow. The apply job requires environment approval after the saved plan and cost estimate have been reviewed in the private diagnostics bucket.
 
 Supply the project ID, state bucket, diagnostics bucket, provider and service account as GitHub environment secrets. See the [governance runbook](docs/governance-runbook.md) for the exact configuration, approval, diagnostics and recovery procedure, and the [cost review](docs/governance-cost-estimate.md) for budget and resource-change requirements.
+
+Store the approved private DNS variable file in the existing protected platform state folder at `platform/private-dns.tfvars.json`. The authenticated deployment retrieves it into its temporary work directory and verifies that the enrollment matches the reviewed saved plan before applying.
 
 ## Shared specifications
 
