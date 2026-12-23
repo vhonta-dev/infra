@@ -76,4 +76,13 @@ Against the approved illustrative 1,567 CZK baseline, the allowance leaves 128 C
 
 On December 23, 2026 the maintainer approved an incremental 5 CZK/month allowance for one private Cloud DNS managed zone and low-volume queries. At the published USD rates of approximately $0.20/month for a zone and $0.40 per million regular queries, 10,000 queries cost approximately 0.09 CZK at the planning exchange rate. The illustrative total allocation is 1,577 CZK/month, leaving 123 CZK against the platform target and 723 CZK against the paid-project budget. Monitor actual usage and billing. Source: [Cloud DNS pricing](https://cloud.google.com/dns/pricing).
 
+## Platform and Uchiva runtime optimization
+
+Shared change [optimize-platform-and-uchiva-runtime](https://github.com/vhonta-dev/specs/tree/main/openspec/changes/optimize-platform-and-uchiva-runtime) offloads Uchiva's periodic account deletion and database/avatar housekeeping from an in-process 15-second timer into a once-daily `uchiva-housekeeping` `CronJob` (`30 4 * * *`, `Etc/UTC`) in the `uchiva` namespace, adds SSD-appropriate Cloud SQL PostgreSQL 17 planner/diagnostic flags, enables Traefik response compression (`uchiva-compress`), tunes Uchiva readiness probes and graceful shutdown, and raises all four `ExternalSecret` `refreshInterval` settings from `5m` to `1h`.
+
+- **Namespace quota & compute:** `uchiva`'s `ResourceQuota/application-capacity` increases from `250m/500m CPU`, `256Mi/512Mi RAM`, `4` pods to `400m/750m CPU`, `448Mi/768Mi RAM`, `6` pods. Steady-state baseline remains `220m CPU / 240Mi RAM` (`uchiva` + `push-proxy`), bursting temporarily to `320m CPU / 368Mi RAM` (`700m CPU / 736Mi RAM` limits) for under a minute once per day on the existing `e2-medium` VM.
+- **Database connection budget:** `uchiva.connections.runtime` rises from `5` to `7` (`10/25` total enrolled connections across runtime, migration, and backup roles, preserving `15 >= 9` reserved connections) so the web pod (`4` pool + `1` `LISTEN`) and daily `CronJob` (`PGPOOL_MAX=1`) never contend on the existing `db-f1-micro` instance.
+- **Secret Manager accesses:** Raising `ExternalSecret` `refreshInterval` from `5m` to `1h` reduces steady-state Secret Manager API requests from ~51,840/month to ~4,320/month (well within the 30,000 accesses/month onboarding estimate).
+- **Incremental recurring cost:** **0 CZK/month** (net reduction in Secret Manager API usage; no VM, IP, Cloud SQL tier, or registry changes).
+
 Supply enrollment values through protected Terraform inputs and review the exact saved plan privately. The detailed implementation plan and operating inventory are maintained in protected local files.

@@ -1,0 +1,116 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: uchiva-housekeeping
+  namespace: uchiva
+spec:
+  # Runs once daily at 04:30 UTC, staggered after Cloud SQL backup (02:00),
+  # VM disk snapshot (03:00), and database-export CronJob (04:00).
+  # Activate (suspend: false) only after pinning a reviewed Uchiva image that
+  # includes apps/backend/dist/account-deletion/run-housekeeping.js across all
+  # Uchiva workloads, re-rendering the private Argo CD Application, and running
+  # scripts/data-services/provision.sh uchiva for CONNECTION LIMIT 7.
+  schedule: "30 4 * * *"
+  timeZone: Etc/UTC
+  suspend: true
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 600
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            app: uchiva-housekeeping
+          annotations:
+            platform.vhonta.dev/source-revision: "7d1bf063b7e721f5fee788d77c2534cae5e1d1c2"
+        spec:
+          serviceAccountName: runtime
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: housekeeping
+              image: registry.invalid/uchiva/uchiva@sha256:017ca6dc748b4441bd1f38a4af54d2a2650b0d8591f66c9b52b9987614cd523a
+              imagePullPolicy: Always
+              command: ["node", "apps/backend/dist/account-deletion/run-housekeeping.js"]
+              env:
+                - name: NODE_OPTIONS
+                  value: --max-old-space-size=192
+                - name: PGPOOL_MAX
+                  value: "1"
+                - name: PGHOST
+                  valueFrom:
+                    configMapKeyRef: {name: data-contract, key: PGHOST}
+                - name: PGDATABASE
+                  valueFrom:
+                    configMapKeyRef: {name: data-contract, key: PGDATABASE}
+                - name: PGSSLMODE
+                  valueFrom:
+                    configMapKeyRef: {name: data-contract, key: PGSSLMODE}
+                - name: PGSSLROOTCERT
+                  valueFrom:
+                    configMapKeyRef: {name: data-contract, key: PGSSLROOTCERT}
+                - name: PGUSER
+                  value: uchiva_runtime
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: {name: runtime-db, key: password}
+                - name: ASSET_BUCKET
+                  valueFrom:
+                    configMapKeyRef: {name: data-contract, key: ASSET_BUCKET}
+                - name: GOOGLE_APPLICATION_CREDENTIALS
+                  value: /var/run/gcp-assets/credentials.json
+                - name: FIREBASE_ADMIN_CREDENTIALS
+                  value: /var/run/firebase-admin/credentials.json
+                - name: FIREBASE_PROJECT_ID
+                  valueFrom:
+                    configMapKeyRef: {name: identity-contract, key: FIREBASE_PROJECT_ID}
+                - name: UCHIVA_OWNER_FIREBASE_UID
+                  valueFrom:
+                    configMapKeyRef: {name: identity-contract, key: UCHIVA_OWNER_FIREBASE_UID}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 64Mi}
+                limits: {cpu: 250m, memory: 256Mi, ephemeral-storage: 128Mi}
+              volumeMounts:
+                - {name: ca, mountPath: /etc/postgresql-ca, readOnly: true}
+                - {name: asset-credential, mountPath: /var/run/gcp-assets, readOnly: true}
+                - {name: firebase-credential, mountPath: /var/run/firebase-admin, readOnly: true}
+                - {name: workload-token, mountPath: /var/run/workload, readOnly: true}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - name: ca
+              configMap:
+                name: data-contract
+                items: [{key: ca.pem, path: ca.pem}]
+            - name: asset-credential
+              configMap:
+                name: data-contract
+                items: [{key: credentials.json, path: credentials.json}]
+            - name: firebase-credential
+              configMap:
+                name: identity-contract
+                items: [{key: credentials.json, path: credentials.json}]
+            - name: workload-token
+              projected:
+                sources:
+                  - serviceAccountToken:
+                      audience: unconfigured
+                      expirationSeconds: 600
+                      path: token
+            - name: tmp
+              emptyDir: {sizeLimit: 64Mi}
