@@ -85,6 +85,22 @@ The one-time Cloudflare D1/R2 import operation (`import`) was retired after the 
 
 For receipt reconciliation on an isolated database restore, use the same renderer with `receipts`. Create `/transfer/receipts` with mode 0700 in the running job, stream only the verified private journal JSON files with mode 0600, then atomically create `/transfer/receipts-ready`. The reconciler checks exact restored identities and queues matching deletions. The operator verifies all jobs and reconciled data before allowing restored traffic. Stop on any conflict or failed integrity check and inspect only authorized private diagnostics. Job TTL and ephemeral volume cleanup remove staged data. Remove temporary transfer access afterward; resume exports and record the recovery and rollback checks.
 
+## Daily housekeeping CronJob
+
+Uchiva runs account deletion draining, expired session/grant/tombstone pruning, and retired avatar cleanup via the `uchiva-housekeeping` `CronJob` (`gitops/apps/uchiva/housekeeping-cronjob.yaml`) scheduled once daily at `04:30 UTC` (`30 4 * * *`), staggered after the Cloud SQL backup (`02:00 UTC`), VM disk snapshot (`03:00 UTC`), and `database-export` `CronJob` (`04:00 UTC`). It reuses `serviceAccountName: runtime`, the pinned Uchiva image digest/source revision, and Workload Identity for GCS and Firebase while omitting `uchiva-runtime-app` session/VAPID secrets and `WEB_PUSH_PROXY_URL`, and connects with `PGPOOL_MAX=1`.
+
+Rollout order before setting `suspend: false` on `uchiva-housekeeping`:
+
+1. Apply Terraform (`uchiva.connections.runtime = 7` and SSD PostgreSQL flags) and run `scripts/data-services/provision.sh uchiva` via IAP so PostgreSQL applies `ALTER ROLE uchiva_runtime CONNECTION LIMIT 7`.
+2. Re-render and apply the private `Application` using `scripts/gitops/render-application.py` so both `Deployment/uchiva` and `CronJob/uchiva-housekeeping` receive the Workload Identity `workload-token` audience patch.
+3. After publishing a Uchiva release image containing `apps/backend/dist/account-deletion/run-housekeeping.js`, pin the matching digest and source revision across `deployment.yaml`, `push-proxy.yaml`, and `housekeeping-cronjob.yaml`, and set `suspend: false`.
+4. Verify with one manual smoke run (and confirm exit `0` and automatic `ttlSecondsAfterFinished: 3600` cleanup while the web pod stays healthy):
+
+```sh
+kubectl -n uchiva create job --from=cronjob/uchiva-housekeeping manual-smoke
+kubectl -n uchiva wait --for=condition=complete --timeout=5m job/manual-smoke
+```
+
 ## Production coordination
 
 Use the remaining shared OpenSpec tasks for actual provider, storage, backup, rollback and paired-device verification. Agree on the maintenance window, freeze old writes and scheduled jobs, export the final snapshot and R2 inventory, run the reviewed schema/import/asset transfer and validate data before opening new writes. Change only the approved production DNS record to the reserved ingress address after pre-write checks. Keep the existing source recoverable for the reviewed retention period and coordinate any later Cloudflare removal separately.

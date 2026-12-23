@@ -68,8 +68,24 @@ policy = get.call('NetworkPolicy', 'restricted-push-proxy')['spec']
 abort 'Proxy accepts other namespaces' unless policy['ingress'] == [{'from' => [{'podSelector' => {'matchLabels' => {'app' => 'uchiva'}}}], 'ports' => [{'protocol' => 'TCP', 'port' => 3128}]}]
 except = policy['egress'][1]['to'][0]['ipBlock']['except']
 %w[10.0.0.0/8 127.0.0.0/8 169.254.0.0/16 199.36.153.8/30].each { |network| abort 'Unsafe proxy IP policy' unless except.include?(network) }
-requests = [app, proxy].map { |d| d['template']['spec']['containers'][0]['resources']['requests'] }
-limits = [app, proxy].map { |d| d['template']['spec']['containers'][0]['resources']['limits'] }
+cron = get.call('CronJob', 'uchiva-housekeeping')['spec']
+cron_source = public_app.find { |r| r['kind'] == 'CronJob' && r['metadata']['name'] == 'uchiva-housekeeping' }.fetch('spec')
+cron_template = cron['jobTemplate']['spec']['template']
+cron_source_template = cron_source['jobTemplate']['spec']['template']
+expected_cron_image = cron_source_template['spec']['containers'][0]['image'].sub('registry.invalid/uchiva/', 'europe-central2-docker.pkg.dev/dummy-project/uchiva/')
+abort 'Housekeeping image pin changed' unless cron_template['spec']['containers'][0]['image'] == expected_cron_image
+abort 'Housekeeping revision mismatch' unless cron_template['metadata']['annotations']['platform.vhonta.dev/source-revision'] == app['template']['metadata']['annotations']['platform.vhonta.dev/source-revision']
+cron_pod = cron_template['spec']
+cron_audience = cron_pod['volumes'].find { |v| v['name'] == 'workload-token' }['projected']['sources'][0]['serviceAccountToken']['audience']
+abort 'Wrong housekeeping workload token audience' unless cron_audience == asserted
+abort 'Housekeeping lost required volumes' unless cron_pod['volumes'].map { |v| v['name'] }.sort == %w[asset-credential ca firebase-credential tmp workload-token]
+abort 'Wrong housekeeping identity' unless cron_pod['serviceAccountName'] == 'runtime' && cron_pod['automountServiceAccountToken'] == false && cron_pod['restartPolicy'] == 'Never'
+cron_container = cron_pod['containers'][0]
+abort 'Housekeeping command or pool limit wrong' unless cron_container['command'] == ['node', 'apps/backend/dist/account-deletion/run-housekeeping.js'] && cron_container['env'].include?({'name' => 'PGPOOL_MAX', 'value' => '1'})
+cron_env_names = cron_container['env'].map { |e| e['name'] }
+abort 'Housekeeping must omit session/VAPID/proxy secrets' if (cron_env_names & %w[APPLICATION_SESSION_KEY_ID APPLICATION_SESSION_KEYS APPLICATION_SESSION_RECOVERY_KEY VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY WEB_PUSH_PROXY_URL]).any?
+requests = [app['template'], proxy['template'], cron_template].map { |tpl| tpl['spec']['containers'][0]['resources']['requests'] }
+limits = [app['template'], proxy['template'], cron_template].map { |tpl| tpl['spec']['containers'][0]['resources']['limits'] }
 quota = get.call('ResourceQuota', 'application-capacity')['spec']['hard']
 {'cpu' => 'm', 'memory' => 'Mi'}.each_key do |resource|
   abort 'Uchiva resource quota exceeded' unless requests.sum { |r| r[resource].to_i } <= quota['requests.' + resource].to_i && limits.sum { |r| r[resource].to_i } <= quota['limits.' + resource].to_i

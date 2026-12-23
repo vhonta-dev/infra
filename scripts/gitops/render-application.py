@@ -42,12 +42,19 @@ def uchiva_patches(parser, args, registry):
         "metadata": {"name": "identity-contract", "namespace": "uchiva"},
         "data": {"FIREBASE_PROJECT_ID": identity_project, "UCHIVA_OWNER_FIREBASE_UID": uid,
                  "credentials.json": json.dumps(credential)}}
+    token_volume = [{"name": "workload-token", "projected": {"sources": [
+        {"serviceAccountToken": {"audience": audience, "expirationSeconds": 600, "path": "token"}}
+    ]}}]
     token = {"apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "uchiva", "namespace": "uchiva"},
-        "spec": {"template": {"spec": {"volumes": [{"name": "workload-token", "projected": {"sources": [
-            {"serviceAccountToken": {"audience": audience, "expirationSeconds": 600, "path": "token"}}
-        ]}}]}}}}
+        "spec": {"template": {"spec": {"volumes": token_volume}}}}
+    cron_token = {"apiVersion": "batch/v1", "kind": "CronJob", "metadata": {"name": "uchiva-housekeeping", "namespace": "uchiva"},
+        "spec": {"jobTemplate": {"spec": {"template": {"spec": {"volumes": token_volume}}}}}}
     return [{"target": {"kind": kind, "name": name, "namespace": "uchiva"}, "patch": json.dumps(value)}
-            for kind, name, value in [("ConfigMap", "identity-contract", config), ("Deployment", "uchiva", token)]]
+            for kind, name, value in [
+                ("ConfigMap", "identity-contract", config),
+                ("Deployment", "uchiva", token),
+                ("CronJob", "uchiva-housekeeping", cron_token),
+            ]]
 
 
 def main():

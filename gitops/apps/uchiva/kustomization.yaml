@@ -7,6 +7,7 @@ resources:
   - identity-contract.yaml
   - push-proxy.yaml
   - ingress.yaml
+  - housekeeping-cronjob.yaml
 configMapGenerator:
   - name: push-proxy-code
     files:

@@ -49,7 +49,7 @@ paths.each do |path|
     end
     abort "Uchiva runtime and proxy must share one reviewed release" unless releases.uniq.size == 1
     cronjobs = rendered.select { |resource| resource["kind"] == "CronJob" }
-    abort "Unexpected Uchiva CronJob" unless cronjobs.empty? || cronjobs.map { |c| c.dig("metadata", "name") } == %w[uchiva-housekeeping]
+    abort "Uchiva requires the uchiva-housekeeping CronJob" unless cronjobs.map { |c| c.dig("metadata", "name") } == %w[uchiva-housekeeping]
     deployment_release = releases.first[1, 2]
     cronjobs.each do |c|
       template = c.dig("spec", "jobTemplate", "spec", "template")
