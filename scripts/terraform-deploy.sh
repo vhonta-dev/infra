@@ -85,7 +85,6 @@ trap finish EXIT
 run_ref="$run_id/$run_attempt"
 : "${GCP_PROJECT_ID:?}" "${TF_STATE_BUCKET:?}" "${TF_DIAGNOSTICS_BUCKET:?}"
 : "${GCP_WORKLOAD_IDENTITY_PROVIDER:?}" "${GCP_SERVICE_ACCOUNT:?}"
-: "${TF_VAR_private_dns:?}"
 : "${ACTIONS_ID_TOKEN_REQUEST_URL:?}" "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:?}"
 remote="gs://$TF_DIAGNOSTICS_BUCKET/runs/$run_ref"
 
@@ -124,10 +123,14 @@ fi
 cat "$work/bootstrap-access.log"
 grep -Eiq '403|permission.denied|does not have storage.objects.get' "$work/bootstrap-access.log"
 
+# Both deployment identities already have access to the private platform
+# managed folder. Keep enrollment values in GCS rather than GitHub.
+gcloud storage cp "gs://$TF_STATE_BUCKET/platform/private-dns.tfvars.json" "$work/private-dns.tfvars.json" --quiet
+jq -e '.private_dns | type == "object"' "$work/private-dns.tfvars.json" >/dev/null
 terraform -chdir=terraform init -input=false -no-color -lockfile=readonly \
   -backend-config="bucket=$TF_STATE_BUCKET"
 if [[ "$stage" == plan ]]; then
-  terraform -chdir=terraform plan -input=false -no-color -lock-timeout=5m -out="$work/platform.tfplan"
+  terraform -chdir=terraform plan -input=false -no-color -lock-timeout=5m -var-file="$work/private-dns.tfvars.json" -out="$work/platform.tfplan"
   terraform -chdir=terraform show -no-color "$work/platform.tfplan" >"$work/review.txt"
   terraform -chdir=terraform show -json "$work/platform.tfplan" >"$work/plan.json"
   # Count only known resource actions. Unknown actions fail closed.
@@ -157,9 +160,9 @@ else
   # Ensure the protected enrollment used for the post-apply check is identical
   # to the reviewed saved plan before making any changes to the platform.
   terraform -chdir=terraform show -json "$work/platform.tfplan" >"$work/plan.json"
-  jq -e '.variables.private_dns.value == (env.TF_VAR_private_dns | fromjson)' "$work/plan.json" >/dev/null
+  jq -e --slurpfile enrollment "$work/private-dns.tfvars.json" '.variables.private_dns.value == $enrollment[0].private_dns' "$work/plan.json" >/dev/null
   terraform -chdir=terraform apply -input=false -no-color -lock-timeout=5m "$work/platform.tfplan"
   # Verify the result against the same source revision while still serialized.
-  terraform -chdir=terraform plan -input=false -no-color -lock-timeout=5m -detailed-exitcode
+  terraform -chdir=terraform plan -input=false -no-color -lock-timeout=5m -var-file="$work/private-dns.tfvars.json" -detailed-exitcode
 fi
 status=succeeded
