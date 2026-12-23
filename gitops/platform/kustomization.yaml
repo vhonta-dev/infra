@@ -5,5 +5,6 @@ resources:
   - tenant-service-policy.yaml
   - namespaces/gitops-smoke
   - argocd/projects.yaml
+  - wireguard-admin-diagnostics.yaml
   - ingress
   - data-services-bootstrap/external-secrets.yaml

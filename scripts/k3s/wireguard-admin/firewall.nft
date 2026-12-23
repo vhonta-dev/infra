@@ -1,0 +1,24 @@
+# Replace only this table in one nftables transaction, including first install.
+add table inet shared_wireguard_admin
+delete table inet shared_wireguard_admin
+table inet shared_wireguard_admin {
+  chain approved_endpoints {
+    ip saddr 10.250.254.2 ip daddr 10.60.0.10 tcp dport { 22, 6443 } counter accept
+    ip saddr 10.250.254.2 ip daddr 10.250.254.1 tcp dport 8443 counter accept
+    counter drop
+  }
+  chain before_nat {
+    type filter hook prerouting priority -150; policy accept;
+    iifname "wg-admin" jump approved_endpoints
+  }
+  chain protect_host {
+    type filter hook input priority -150; policy accept;
+    iifname "wg-admin" jump approved_endpoints
+    iifname != "wg-admin" ip daddr 10.250.254.1 tcp dport 8443 counter drop
+  }
+  chain deny_forwarding {
+    type filter hook forward priority -150; policy accept;
+    iifname "wg-admin" counter drop
+    oifname "wg-admin" counter drop
+  }
+}

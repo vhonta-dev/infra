@@ -55,6 +55,19 @@ resource "google_compute_firewall" "iap_ssh" {
   }
 }
 
+resource "google_compute_firewall" "wireguard_admin" {
+  name          = "shared-platform-wireguard-admin"
+  network       = google_compute_network.cluster.name
+  direction     = "INGRESS"
+  source_ranges = ["0.0.0.0/0"]
+  target_tags   = [local.node_tag]
+
+  allow {
+    protocol = "udp"
+    ports    = ["51820"]
+  }
+}
+
 data "google_service_account" "cluster_node" {
   account_id = "k3s-node"
 }

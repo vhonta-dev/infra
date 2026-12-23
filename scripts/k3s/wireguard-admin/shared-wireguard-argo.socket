@@ -1,0 +1,12 @@
+[Unit]
+Description=Private Argo CD TLS relay socket
+BindsTo=shared-wireguard-admin.service k3s.service shared-wireguard-argo-ready.service
+PartOf=shared-wireguard-admin.service k3s.service
+After=shared-wireguard-admin.service k3s.service shared-wireguard-argo-ready.service
+
+[Socket]
+ListenStream=10.250.254.1:8443
+BindToDevice=wg-admin
+
+[Install]
+WantedBy=shared-wireguard-admin.service k3s.service
