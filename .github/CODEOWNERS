@@ -1,0 +1,5 @@
+# Require mandatory approval from org admins for all changes.
+# Review requests for @vhonta-dev/vhonta-dev-devs are configured via the
+# repository `main` ruleset (`required_reviewers` with `minimum_approvals: 0`)
+# so dev reviews are requested without bypassing mandatory admin approval.
+* @vhonta-dev/vhonta-dev-admins
