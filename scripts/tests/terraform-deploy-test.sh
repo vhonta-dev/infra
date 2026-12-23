@@ -27,7 +27,7 @@ case "$1" in
     ;;
   show)
     if [[ "$2" == -json ]]; then
-      printf '{"resource_changes":[{"change":{"actions":["create"]},"name":"synthetic-resource-name"},{"change":{"actions":["update"]}},{"change":{"actions":["delete","create"]}}]}\n'
+      jq -n '{variables: {private_dns: {value: (if env.MODE == "mismatched-private-dns" then null else (env.TF_VAR_private_dns | fromjson) end)}}, resource_changes: [{change:{actions:["create"]},name:"synthetic-resource-name"},{change:{actions:["update"]}},{change:{actions:["delete","create"]}}]}'
     else
       printf 'synthetic-private-review\n'
     fi
@@ -125,6 +125,7 @@ export PATH="$fixture/bin:$PATH" PRIVATE_STORE="$fixture/private"
 export GCP_PROJECT_ID=synthetic-private-project TF_STATE_BUCKET=synthetic-private-state-bucket
 export TF_DIAGNOSTICS_BUCKET=synthetic-private-diagnostics-bucket
 export GCP_WORKLOAD_IDENTITY_PROVIDER=synthetic-private-provider GCP_SERVICE_ACCOUNT=synthetic-private-account
+export TF_VAR_private_dns='{"zone":"private.example.invalid.","records":{"record-1":{"name":"service.private.example.invalid.","address":"192.0.2.42"}}}'
 export ACTIONS_ID_TOKEN_REQUEST_URL='https://example.invalid/oidc?api-version=2.0' ACTIONS_ID_TOKEN_REQUEST_TOKEN=synthetic-request-token
 export GITHUB_RUN_ID=123456 GITHUB_RUN_ATTEMPT=1 GITHUB_SHA=0123456789012345678901234567890123456789
 export RUNNER_TEMP="$fixture/runner"
@@ -170,11 +171,20 @@ grep -F 'synthetic-private-review' "$PRIVATE_STORE/review.txt" >/dev/null
 check_run apply-success apply success
 grep -F 'synthetic-private-apply-output' "$PRIVATE_STORE/apply-diagnostics.log" >/dev/null
 check_run apply-failure apply failure
+check_run mismatched-private-dns apply failure
+if grep -F 'synthetic-private-apply-output' "$PRIVATE_STORE/apply-diagnostics.log"; then
+  echo 'Applied a plan with mismatched private DNS enrollment' >&2
+  exit 1
+fi
 check_run plan-failure plan failure
 grep -F 'synthetic-private-state-value' "$PRIVATE_STORE/plan-diagnostics.log" >/dev/null
 check_run upload-failure plan failure
 check_run auth-failure plan failure
 check_run unexpected-privileged-access plan failure
+configured_private_dns=$TF_VAR_private_dns
+export TF_VAR_private_dns=''
+check_run missing-private-dns plan failure
+export TF_VAR_private_dns=$configured_private_dns
 for mode in denied unexpected-exchange exchange-error; do
   export MODE="$mode"
   actual=0

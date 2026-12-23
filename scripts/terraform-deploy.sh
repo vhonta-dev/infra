@@ -85,6 +85,7 @@ trap finish EXIT
 run_ref="$run_id/$run_attempt"
 : "${GCP_PROJECT_ID:?}" "${TF_STATE_BUCKET:?}" "${TF_DIAGNOSTICS_BUCKET:?}"
 : "${GCP_WORKLOAD_IDENTITY_PROVIDER:?}" "${GCP_SERVICE_ACCOUNT:?}"
+: "${TF_VAR_private_dns:?}"
 : "${ACTIONS_ID_TOKEN_REQUEST_URL:?}" "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:?}"
 remote="gs://$TF_DIAGNOSTICS_BUCKET/runs/$run_ref"
 
@@ -153,6 +154,10 @@ else
   [[ "$planned_at" =~ ^[0-9]+$ ]]
   now=$(date -u +%s)
   (( now >= planned_at && now - planned_at < 604800 ))
+  # Ensure the protected enrollment used for the post-apply check is identical
+  # to the reviewed saved plan before making any changes to the platform.
+  terraform -chdir=terraform show -json "$work/platform.tfplan" >"$work/plan.json"
+  jq -e '.variables.private_dns.value == (env.TF_VAR_private_dns | fromjson)' "$work/plan.json" >/dev/null
   terraform -chdir=terraform apply -input=false -no-color -lock-timeout=5m "$work/platform.tfplan"
   # Verify the result against the same source revision while still serialized.
   terraform -chdir=terraform plan -input=false -no-color -lock-timeout=5m -detailed-exitcode

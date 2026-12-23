@@ -32,6 +32,7 @@ jobs:
           TF_DIAGNOSTICS_BUCKET: ${{ secrets.TF_DIAGNOSTICS_BUCKET }}
           GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          TF_VAR_private_dns: ${{ secrets.PRIVATE_DNS_CONFIG }}
         run: bash scripts/terraform-deploy.sh plan
 
   apply:
@@ -57,4 +58,5 @@ jobs:
           TF_DIAGNOSTICS_BUCKET: ${{ secrets.TF_DIAGNOSTICS_BUCKET }}
           GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          TF_VAR_private_dns: ${{ secrets.PRIVATE_DNS_CONFIG }}
         run: bash scripts/terraform-deploy.sh apply
