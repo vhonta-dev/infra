@@ -26,3 +26,22 @@ patches:
           matchExpressions:
             - key: platform.vhonta.dev/push-egress
               operator: DoesNotExist
+  - target:
+      kind: ResourceQuota
+      name: application-capacity
+    patch: |-
+      - op: replace
+        path: /spec/hard/requests.cpu
+        value: 400m
+      - op: replace
+        path: /spec/hard/limits.cpu
+        value: 750m
+      - op: replace
+        path: /spec/hard/requests.memory
+        value: 448Mi
+      - op: replace
+        path: /spec/hard/limits.memory
+        value: 768Mi
+      - op: replace
+        path: /spec/hard/pods
+        value: "6"

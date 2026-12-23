@@ -24,6 +24,15 @@ def manifests(path)
   end.compact
 end
 
+def validate_containers(pod, app_name, owner, disabled)
+  (pod.fetch('containers') + pod.fetch('initContainers', [])).each do |container|
+    image = container.fetch('image')
+    abort "Image must use a reviewed private registry digest for #{owner}" unless image.match?(%r{\Aregistry\.invalid/#{Regexp.escape(app_name)}/[a-z0-9._-]+@sha256:[0-9a-f]{64}\z}) && (disabled || !image.end_with?('0' * 64))
+    resources = container.fetch('resources', {})
+    abort "Missing bounded resources for #{owner}" unless %w[requests limits].all? { |key| %w[cpu memory ephemeral-storage].all? { |name| resources.fetch(key, {}).key?(name) } }
+  end
+end
+
 seen = {}
 platform = root.join('gitops/platform')
 paths = [platform] + root.join('gitops/apps').children.select { |path| path.join('kustomization.yaml').file? }
@@ -39,13 +48,21 @@ paths.each do |path|
       [spec["replicas"], spec.dig("template", "metadata", "annotations", "platform.vhonta.dev/source-revision"), spec.dig("template", "spec", "containers", 0, "image")]
     end
     abort "Uchiva runtime and proxy must share one reviewed release" unless releases.uniq.size == 1
+    cronjobs = rendered.select { |resource| resource["kind"] == "CronJob" }
+    abort "Unexpected Uchiva CronJob" unless cronjobs.empty? || cronjobs.map { |c| c.dig("metadata", "name") } == %w[uchiva-housekeeping]
+    deployment_release = releases.first[1, 2]
+    cronjobs.each do |c|
+      template = c.dig("spec", "jobTemplate", "spec", "template")
+      cron_release = [template&.dig("metadata", "annotations", "platform.vhonta.dev/source-revision"), template&.dig("spec", "containers", 0, "image")]
+      abort "Uchiva CronJob must share one reviewed release with deployments" unless cron_release == deployment_release
+    end
   end
   rendered.each do |manifest|
     kind = manifest.fetch('kind')
     metadata = manifest.fetch('metadata')
     owner = "#{metadata['namespace']}/#{metadata['name']}"
     if is_app
-      abort "Forbidden namespace or resource in #{path.basename}: #{owner} #{kind}" unless metadata['namespace'] == path.basename.to_s && %w[Deployment Service ConfigMap Ingress].include?(kind)
+      abort "Forbidden namespace or resource in #{path.basename}: #{owner} #{kind}" unless metadata['namespace'] == path.basename.to_s && %w[Deployment CronJob Service ConfigMap Ingress].include?(kind)
     end
     if is_app && kind == 'Service'
       spec = manifest.fetch('spec')
@@ -68,6 +85,27 @@ paths.each do |path|
         seen[hostname] = owner
       end
     end
+    if is_app && kind == 'CronJob'
+      spec = manifest.fetch('spec')
+      abort "CronJob #{owner} must forbid concurrency" unless spec['concurrencyPolicy'] == 'Forbid'
+      job_spec = spec.dig('jobTemplate', 'spec') || {}
+      ttl = job_spec['ttlSecondsAfterFinished']
+      deadline = job_spec['activeDeadlineSeconds']
+      abort "CronJob #{owner} requires bounded TTL and active deadline" unless ttl.is_a?(Integer) && ttl.positive? && deadline.is_a?(Integer) && deadline.positive?
+      template = job_spec.fetch('template')
+      source = template.fetch('metadata', {}).fetch('annotations', {})['platform.vhonta.dev/source-revision']
+      disabled = spec.fetch('suspend', false) == true
+      abort "Missing or invalid source revision for #{owner}" unless source&.match?(/\A[0-9a-f]{40}\z/) && (disabled || source != '0' * 40)
+      pod = template.fetch('spec')
+      pod_sc = pod.fetch('securityContext', {})
+      abort "CronJob #{owner} requires restricted pod security context" unless pod['automountServiceAccountToken'] == false && pod_sc['runAsNonRoot'] == true && pod_sc.dig('seccompProfile', 'type') == 'RuntimeDefault'
+      validate_containers(pod, path.basename.to_s, owner, disabled)
+      (pod.fetch('containers') + pod.fetch('initContainers', [])).each do |container|
+        c_sc = container.fetch('securityContext', {})
+        abort "CronJob #{owner} requires restricted container security context" unless c_sc['allowPrivilegeEscalation'] == false && c_sc['readOnlyRootFilesystem'] == true && Array(c_sc.dig('capabilities', 'drop')).include?('ALL')
+      end
+      next
+    end
     next unless is_app && kind == 'Deployment'
     deployment = manifest.fetch('spec')
     template = deployment.fetch('template')
@@ -75,12 +113,7 @@ paths.each do |path|
     disabled = deployment.fetch('replicas', 1).zero?
     abort "Missing or invalid source revision for #{owner}" unless source&.match?(/\A[0-9a-f]{40}\z/) && (disabled || source != '0' * 40)
     pod = template.fetch('spec')
-    (pod.fetch('containers') + pod.fetch('initContainers', [])).each do |container|
-      image = container.fetch('image')
-      abort "Image must use a reviewed private registry digest for #{owner}" unless image.match?(%r{\Aregistry\.invalid/#{Regexp.escape(path.basename.to_s)}/[a-z0-9._-]+@sha256:[0-9a-f]{64}\z}) && (disabled || !image.end_with?('0' * 64))
-      resources = container.fetch('resources', {})
-      abort "Missing bounded resources for #{owner}" unless %w[requests limits].all? { |key| %w[cpu memory ephemeral-storage].all? { |name| resources.fetch(key, {}).key?(name) } }
-    end
+    validate_containers(pod, path.basename.to_s, owner, disabled)
     abort "Missing readiness or liveness probe for #{owner}" unless pod.fetch('containers').all? { |container| container.key?('readinessProbe') && container.key?('livenessProbe') }
   end
 end

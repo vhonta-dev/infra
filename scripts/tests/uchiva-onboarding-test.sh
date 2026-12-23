@@ -74,6 +74,16 @@ quota = get.call('ResourceQuota', 'application-capacity')['spec']['hard']
 {'cpu' => 'm', 'memory' => 'Mi'}.each_key do |resource|
   abort 'Uchiva resource quota exceeded' unless requests.sum { |r| r[resource].to_i } <= quota['requests.' + resource].to_i && limits.sum { |r| r[resource].to_i } <= quota['limits.' + resource].to_i
 end
+abort 'Uchiva quota not expanded for housekeeping' unless quota['requests.cpu'] == '400m' && quota['limits.cpu'] == '750m' && quota['requests.memory'] == '448Mi' && quota['limits.memory'] == '768Mi' && quota['pods'] == '6'
+app_container = pod['containers'][0]
+abort 'Uchiva readiness probe not tuned' unless app_container.dig('readinessProbe', 'periodSeconds') == 15 && app_container.dig('readinessProbe', 'failureThreshold') == 3
+abort 'Uchiva graceful shutdown missing' unless pod['terminationGracePeriodSeconds'] == 30 && app_container.dig('lifecycle', 'preStop', 'exec', 'command') == ['sleep', '3']
+compress = get.call('Middleware', 'uchiva-compress')['spec']['compress']
+abort 'Uchiva compress middleware misconfigured' unless compress['minResponseBodyBytes'] == 1024 && (%w[text/event-stream image/webp image/png image/jpeg] - Array(compress['excludedContentTypes'])).empty?
+chain = get.call('Middleware', 'uchiva-limits')['spec']['chain']['middlewares'].map { |m| m['name'] }
+abort 'Uchiva compress middleware not chained' unless chain.include?('uchiva-compress')
+es_intervals = resources.select { |r| r['kind'] == 'ExternalSecret' }.map { |r| r.dig('spec', 'refreshInterval') }
+abort 'ExternalSecret refreshInterval must be 1h' unless es_intervals.size == 4 && es_intervals.uniq == ['1h']
 puts 'Uchiva private rendering, projected identity, reviewed release, isolated proxy and resource budget passed.'
 RUBY
 # A wrong identity project must fail before rendering any private configuration.
