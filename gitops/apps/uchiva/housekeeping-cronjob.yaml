@@ -27,7 +27,7 @@ spec:
           labels:
             app: uchiva-housekeeping
           annotations:
-            platform.vhonta.dev/source-revision: "2b21c82c9c65a31c604ade8a08956419c1f716e9"
+            platform.vhonta.dev/source-revision: "ce11c8986bfe0cf853e4157c28cf7be31993398c"
         spec:
           serviceAccountName: runtime
           automountServiceAccountToken: false
@@ -40,7 +40,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: housekeeping
-              image: registry.invalid/uchiva/uchiva@sha256:56d79d7be7604adb2db90fb8a7c2f8b8215997565762919305f9a162520cb5dd
+              image: registry.invalid/uchiva/uchiva@sha256:53072900be4228a1bdd0af374d0530ba69e06e838c0d5ed6fc2f82fe0fc63500
               imagePullPolicy: Always
               command: ["node", "apps/backend/dist/account-deletion/run-housekeeping.js"]
               env:
