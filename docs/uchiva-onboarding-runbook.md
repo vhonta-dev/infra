@@ -6,7 +6,7 @@ The shared [onboard-uchiva](https://github.com/vhonta-dev/specs/tree/main/opensp
 
 The registry, `uchiva` namespace, AppProject, `uchiva-operations` namespace, Cloud SQL roles, GCS buckets and separate Firebase identity project already exist. Review actual node and database headroom, current backup status, the budget and the enrolled data contract before activation. The candidate requests 220m CPU and 240 MiB memory and limits 450m CPU and 480 MiB memory across both pods. The namespace quota is 250m/500m CPU and 256/512 MiB memory. Use one replica for each deployment with `Recreate`, keeping the runtime's four pooled PostgreSQL connections and one dedicated listener within its five-connection limit.
 
-Confirm the numeric repository ID directly and keep the enrollment input in the ignored bootstrap configuration. The reviewed app workflow is `.github/workflows/publish-image.yml` on protected `main`, triggered by dispatch with the `uchiva-publish` environment. In GitHub create that environment with deployment restricted to `main` and approved review protection. Configure its secrets after the bootstrap resources exist.
+Confirm the numeric repository ID directly and keep the enrollment input in the ignored bootstrap configuration. The reviewed app workflow is `.github/workflows/publish-image.yml` on protected `main`, triggered on `push` to `main` (when web/backend/container files change) or `workflow_dispatch` with the `uchiva-publish` environment. In GitHub create that environment with deployment restricted to `main`. Configure its secrets after the bootstrap resources exist.
 
 ```sh
 umask 077
@@ -14,7 +14,7 @@ gh api repos/vhonta-dev/uchiva --jq '{uchiva_publisher: {repository_id: (.id|tos
 terraform -chdir=terraform/bootstrap plan -lock-timeout=5m -out=bootstrap.tfplan
 ```
 
-Follow the [governance runbook](governance-runbook.md) to review the saved plan and apply exactly that plan. Confirm the publisher identity is scoped only to the Uchiva repository, the OIDC condition includes the exact repo/workflow/main/dispatch/environment and no kubeconfig or cloud service-account key enters CI. The same plan creates metadata and grants for the named application secrets and the receipt-prefix lifecycle/permissions below. Review the [cost estimate](governance-cost-estimate.md#uchiva-production-onboarding) and current actual forecast before applying.
+Follow the [governance runbook](governance-runbook.md) to review the saved plan and apply exactly that plan. Confirm the publisher identity is scoped only to the Uchiva repository, the OIDC condition includes the exact repo/workflow/main/push-or-dispatch/environment and no kubeconfig or cloud service-account key enters CI. The same plan creates metadata and grants for the named application secrets and the receipt-prefix lifecycle/permissions below. Review the [cost estimate](governance-cost-estimate.md#uchiva-production-onboarding) and current actual forecast before applying.
 
 Retrieve the publisher contract and configure the Uchiva environment through a protected channel:
 
@@ -26,7 +26,7 @@ jq -r '.accounts.uchiva' publisher.local.json | gh secret set --repo vhonta-dev/
 printf '%s' "$GCP_PROJECT_ID" | gh secret set --repo vhonta-dev/uchiva --env uchiva-publish GCP_PROJECT_ID
 ```
 
-After the application release source is reviewed and merged, dispatch **Publish Uchiva image** from its protected main. Its check builds and exercises the production container before pushing; it reports the source revision, immutable digest and the result of the unrelated-repository denial probe. Investigate any unexpected successful forbidden push and remove only the synthetic denial package through the reviewed maintainer path. Review the exact release and protect active/rollback digests using the [GitOps delivery runbook](gitops-delivery-runbook.md).
+After the application release source is reviewed and merged, **Publish Uchiva image** runs automatically on `push` to protected `main` when web, backend, or container files change (or can be dispatched manually). Its check builds and exercises the production container before pushing; it reports the source revision, immutable digest and the result of the unrelated-repository denial probe. When `INFRA_PR_TOKEN` (a fine-grained token scoped solely to `vhonta-dev/infra` with `Contents: Read and write` and `Pull requests: Read and write`) is configured in the `uchiva-publish` environment, the workflow also opens or updates a PR in `vhonta-dev/infra` bumping the pinned Uchiva image digest and source revision. Investigate any unexpected successful forbidden push and remove only the synthetic denial package through the reviewed maintainer path. Review the exact release and protect active/rollback digests using the [GitOps delivery runbook](gitops-delivery-runbook.md).
 
 ## Configure the application secrets and storage
 
