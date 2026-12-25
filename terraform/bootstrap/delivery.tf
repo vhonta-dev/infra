@@ -22,7 +22,7 @@ locals {
     uchiva = {
       repository_id = var.uchiva_publisher.repository_id
       workflow_ref  = var.uchiva_publisher.workflow_ref
-      events        = ["workflow_dispatch"]
+      events        = ["push", "workflow_dispatch"]
       environment   = "uchiva-publish"
     }
   })
