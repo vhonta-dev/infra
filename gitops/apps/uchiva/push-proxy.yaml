@@ -16,7 +16,7 @@ spec:
         app: uchiva-push-proxy
         platform.vhonta.dev/push-egress: "true"
       annotations:
-        platform.vhonta.dev/source-revision: "859ac07e62d31edc3516a633197642e17d938e45"
+        platform.vhonta.dev/source-revision: "ca7eb1ff467451577aa333db096a9e0765daaaf7"
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -29,7 +29,7 @@ spec:
         - name: proxy
           # Reuse the reviewed application image's Node runtime without any
           # application credentials or workload token mounted in this pod.
-          image: registry.invalid/uchiva/uchiva@sha256:d16f762c7c3939914646c5daf6965f540348f0bdafc43a530d9547f778dd0fba
+          image: registry.invalid/uchiva/uchiva@sha256:514bff8b7219815013571c520667dc9fd471172bb3010ea22da4207fd1f31afd
           imagePullPolicy: Always
           command: [node, --max-old-space-size=32, /opt/push-proxy/push-proxy.mjs]
           ports:
